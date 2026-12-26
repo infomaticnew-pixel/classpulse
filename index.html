@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClassPulse</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <header class="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white shadow">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">ClassPulse</h1>
+        <p id="subtitle" class="text-xs text-blue-100">Attendance, QR Check-In & Parent Fee Portal</p>
+      </div>
+      <div class="flex items-center gap-2 bg-white/15 p-1 rounded-xl">
+        <button onclick="setLang('en')" id="btn-en" class="px-3 py-1 rounded-lg text-sm font-semibold bg-white text-blue-700">EN</button>
+        <button onclick="setLang('si')" id="btn-si" class="px-3 py-1 rounded-lg text-sm font-semibold text-white">සිං</button>
+        <button onclick="setLang('ta')" id="btn-ta" class="px-3 py-1 rounded-lg text-sm font-semibold text-white">தமி</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <!-- Nav Tabs -->
+    <div class="flex flex-wrap gap-2">
+      <button onclick="switchTab('dashboard')" class="tab-btn px-4 py-2 rounded-xl bg-blue-600 text-white font-medium" data-tab="dashboard" id="nav-dashboard">Dashboard</button>
+      <button onclick="switchTab('scanner')" class="tab-btn px-4 py-2 rounded-xl bg-white text-slate-700 border font-medium" data-tab="scanner" id="nav-scanner">QR Scanner</button>
+      <button onclick="switchTab('cards')" class="tab-btn px-4 py-2 rounded-xl bg-white text-slate-700 border font-medium" data-tab="cards" id="nav-cards">QR Cards</button>
+      <button onclick="switchTab('parent')" class="tab-btn px-4 py-2 rounded-xl bg-white text-slate-700 border font-medium" data-tab="parent" id="nav-parent">Parent Portal</button>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-emerald-500">
+        <div class="text-xs text-slate-500" id="kpi-present-lbl">Present Today</div>
+        <div class="text-2xl font-bold text-emerald-600 mt-1" id="kpi-present">0</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-rose-500">
+        <div class="text-xs text-slate-500" id="kpi-absent-lbl">Absent Today</div>
+        <div class="text-2xl font-bold text-rose-600 mt-1" id="kpi-absent">0</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-blue-500">
+        <div class="text-xs text-slate-500" id="kpi-paid-lbl">Fees Paid</div>
+        <div class="text-2xl font-bold text-blue-600 mt-1" id="kpi-paid">0</div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-amber-500">
+        <div class="text-xs text-slate-500" id="kpi-pending-lbl">Fees Pending</div>
+        <div class="text-2xl font-bold text-amber-600 mt-1" id="kpi-pending">0</div>
+      </div>
+    </section>
+
+    <!-- Dashboard Tab -->
+    <section id="tab-dashboard" class="bg-white rounded-2xl p-5 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-bold" id="tbl-title">Students & Fees</h2>
+        <div class="flex gap-2">
+          <button onclick="loadData()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-medium" id="btn-refresh">Sync Sheet</button>
+          <button onclick="openAddModal()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium" id="btn-add">+ Add Student</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="bg-slate-100 text-slate-600">
+            <tr>
+              <th class="p-3">ID</th>
+              <th class="p-3">Name</th>
+              <th class="p-3">Grade</th>
+              <th class="p-3">Fee Status</th>
+              <th class="p-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="students-tbody" class="divide-y"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Scanner Tab -->
+    <section id="tab-scanner" class="hidden bg-white rounded-2xl p-5 shadow-sm space-y-4">
+      <h2 class="text-lg font-bold" id="scan-title">Scan Student QR Code</h2>
+      <div id="qr-reader" class="max-w-md mx-auto rounded-xl overflow-hidden border"></div>
+      <div id="scan-result" class="p-4 rounded-xl bg-emerald-50 text-emerald-800 hidden"></div>
+    </section>
+
+    <!-- QR Cards Tab -->
+    <section id="tab-cards" class="hidden bg-white rounded-2xl p-5 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold">Printable QR Cards</h2>
+        <button onclick="window.print()" class="px-3 py-2 rounded-xl bg-slate-800 text-white text-sm">Print</button>
+      </div>
+      <div id="qr-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- Parent Portal Tab -->
+    <section id="tab-parent" class="hidden bg-white rounded-2xl p-5 shadow-sm space-y-4">
+      <h2 class="text-lg font-bold">Parent Portal Check</h2>
+      <div class="flex gap-2 max-w-md">
+        <input id="parent-id-input" placeholder="e.g. CP-101" class="flex-1 border rounded-xl px-3 py-2" />
+        <button onclick="loadParentPortal()" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-medium">Check</button>
+      </div>
+      <div id="parent-output" class="p-4 rounded-xl bg-slate-50 border hidden"></div>
+    </section>
+  </main>
+
+  <!-- Add Student Modal -->
+  <div id="add-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3">
+      <h3 class="text-lg font-bold">Add Student</h3>
+      <input id="m-id" placeholder="StudentID (e.g. CP-102)" class="w-full border rounded-xl px-3 py-2" />
+      <input id="m-name" placeholder="Student Name" class="w-full border rounded-xl px-3 py-2" />
+      <input id="m-grade" placeholder="Grade (e.g. Grade 10)" class="w-full border rounded-xl px-3 py-2" />
+      <input id="m-pname" placeholder="Parent Name" class="w-full border rounded-xl px-3 py-2" />
+      <input id="m-wa" placeholder="Parent WhatsApp (e.g. 94771234567)" class="w-full border rounded-xl px-3 py-2" />
+      <input id="m-fee" placeholder="Monthly Fee (e.g. 2500)" class="w-full border rounded-xl px-3 py-2" />
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAddModal()" class="px-4 py-2 rounded-xl border">Cancel</button>
+        <button onclick="submitStudent()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GOOGLE_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbwES6Y8hJ_Uh_QEgjxx6Y3zXRsYAvU6O9Jv9nOljD2gK-AYleVs5x9i3VnIeDcrWRrHNg/exec';
+
+    const I18N = {
+      en: {
+        subtitle: 'Attendance, QR Check-In & Parent Fee Portal',
+        dashboard: 'Dashboard', scanner: 'QR Scanner', cards: 'QR Cards', parent: 'Parent Portal',
+        present: 'Present Today', absent: 'Absent Today', paid: 'Fees Paid', pending: 'Fees Pending',
+        tblTitle: 'Students & Fees', refresh: 'Sync Sheet', add: '+ Add Student', scanTitle: 'Scan Student QR Code'
+      },
+      si: {
+        subtitle: 'පැමිණීම, QR ස්කෑන් සහ දෙමව්පිය ගාස්තු පෝටලය',
+        dashboard: 'ඩෑෂ්බෝඩ්', scanner: 'QR ස්කෑනර්', cards: 'QR කාඩ්ස්', parent: 'දෙමව්පිය පෝටලය',
+        present: 'අද පැමිණි අය', absent: 'අද නොපැමිණි අය', paid: 'ගෙවූ ගාස්තු', pending: 'ගෙවීමට ඇති',
+        tblTitle: 'ශිෂ්‍යයින් සහ ගාස්තු', refresh: 'සමමුහුර්ත කරන්න', add: '+ ශිෂ්‍යයෙක් එක් කරන්න', scanTitle: 'QR කෝඩ් එක ස්කෑන් කරන්න'
+      },
+      ta: {
+        subtitle: 'வருகை, QR ஸ்கேன் & பெற்றோர் கட்டணத் தளம்',
+        dashboard: 'முகப்பு', scanner: 'QR ஸ்கேனர்', cards: 'QR அட்டைகள்', parent: 'பெற்றோர் தளம்',
+        present: 'இன்று வந்தோர்', absent: 'இன்று வராதோர்', paid: 'செலுத்திய கட்டணம்', pending: 'நிலுவைக் கட்டணம்',
+        tblTitle: 'மாணவர்கள் & கட்டணம்', refresh: 'ஒத்திசை', add: '+ மாணவர் சேர்', scanTitle: 'QR குறியீட்டை ஸ்கேன் செய்க'
+      }
+    };
+
+    let currentLang = 'en';
+    let students = [];
+    let attendance = [];
+    let qrScanner = null;
+
+    function setLang(lang) {
+      currentLang = lang;
+      ['en', 'si', 'ta'].forEach(l => {
+        const b = document.getElementById('btn-' + l);
+        b.className = l === lang
+          ? 'px-3 py-1 rounded-lg text-sm font-semibold bg-white text-blue-700'
+          : 'px-3 py-1 rounded-lg text-sm font-semibold text-white';
+      });
+      const t = I18N[lang];
+      document.getElementById('subtitle').textContent = t.subtitle;
+      document.getElementById('nav-dashboard').textContent = t.dashboard;
+      document.getElementById('nav-scanner').textContent = t.scanner;
+      document.getElementById('nav-cards').textContent = t.cards;
+      document.getElementById('nav-parent').textContent = t.parent;
+      document.getElementById('kpi-present-lbl').textContent = t.present;
+      document.getElementById('kpi-absent-lbl').textContent = t.absent;
+      document.getElementById('kpi-paid-lbl').textContent = t.paid;
+      document.getElementById('kpi-pending-lbl').textContent = t.pending;
+      document.getElementById('tbl-title').textContent = t.tblTitle;
+      document.getElementById('btn-refresh').textContent = t.refresh;
+      document.getElementById('btn-add').textContent = t.add;
+      document.getElementById('scan-title').textContent = t.scanTitle;
+    }
+
+    function switchTab(tab) {
+      ['dashboard', 'scanner', 'cards', 'parent'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'tab-btn px-4 py-2 rounded-xl bg-blue-600 text-white font-medium'
+          : 'tab-btn px-4 py-2 rounded-xl bg-white text-slate-700 border font-medium';
+      });
+      if (tab === 'scanner') startScanner();
+      else stopScanner();
+      if (tab === 'cards') renderQRCards();
+    }
+
+    async function loadData() {
+      if (!GOOGLE_SHEET_API_URL.startsWith('http')) return;
+      const res = await fetch(`${GOOGLE_SHEET_API_URL}?action=getDashboard`);
+      const data = await res.json();
+      if (data.status === 'ok') {
+        students = data.students || [];
+        attendance = data.attendance || [];
+        renderDashboard();
+      }
+    }
+
+    function renderDashboard() {
+      const today = new Date().toISOString().slice(0, 10);
+      const presentIds = new Set(attendance.filter(a => String(a.Date) === today).map(a => String(a.StudentID)));
+      const presentCount = presentIds.size;
+      const absentCount = Math.max(0, students.length - presentCount);
+      const paidCount = students.filter(s => String(s.FeeStatus).toLowerCase() === 'paid').length;
+      const pendingCount = students.length - paidCount;
+
+      document.getElementById('kpi-present').textContent = presentCount;
+      document.getElementById('kpi-absent').textContent = absentCount;
+      document.getElementById('kpi-paid').textContent = paidCount;
+      document.getElementById('kpi-pending').textContent = pendingCount;
+
+      const tbody = document.getElementById('students-tbody');
+      tbody.innerHTML = students.map(s => {
+        const isPaid = String(s.FeeStatus).toLowerCase() === 'paid';
+        const portalUrl = `${location.origin}${location.pathname}?parent=${encodeURIComponent(s.StudentID)}`;
+        const waMsg = isPaid
+          ? `Thank you for paying ${s.Name}'s tuition fee. Check attendance & status: ${portalUrl}`
+          : `Reminder: ${s.Name}'s monthly tuition fee (${s.MonthlyFee}) is pending. Check status: ${portalUrl}`;
+        const waLink = `https://wa.me/${String(s.ParentWhatsApp || '').replace(/\D/g, '')}?text=${encodeURIComponent(waMsg)}`;
+        return `
+          <tr>
+            <td class="p-3 font-mono">${s.StudentID}</td>
+            <td class="p-3 font-semibold">${s.Name}</td>
+            <td class="p-3">${s.Grade}</td>
+            <td class="p-3"><span class="px-2 py-1 rounded-full text-xs font-semibold ${isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${s.FeeStatus}</span></td>
+            <td class="p-3 flex flex-wrap gap-2">
+              <button onclick="markAttendance('${s.StudentID}','${s.Name}','${s.ParentWhatsApp}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs">Present</button>
+              <button onclick="markPayment('${s.StudentID}','${s.Name}',${s.MonthlyFee || 0},'${s.ParentWhatsApp}')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs">Mark Paid</button>
+              <a href="${waLink}" target="_blank" class="px-2.5 py-1 rounded-lg bg-green-500 text-white text-xs">WhatsApp</a>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function postAction(payload) {
+      await fetch(GOOGLE_SHEET_API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      setTimeout(loadData, 800);
+    }
+
+    async function markAttendance(studentId, studentName, parentWa) {
+      await postAction({ action: 'markAttendance', studentId, studentName });
+      const msg = `${studentName} has arrived at class today.`;
+      if (parentWa) window.open(`https://wa.me/${String(parentWa).replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    async function markPayment(studentId, studentName, amount, parentWa) {
+      await postAction({ action: 'markPayment', studentId, studentName, amount });
+      const portalUrl = `${location.origin}${location.pathname}?parent=${encodeURIComponent(studentId)}`;
+      const msg = `Thank you! Tuition fee received for ${studentName}. View attendance & status: ${portalUrl}`;
+      if (parentWa) window.open(`https://wa.me/${String(parentWa).replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function openAddModal() { document.getElementById('add-modal').classList.replace('hidden', 'flex'); }
+    function closeAddModal() { document.getElementById('add-modal').classList.replace('flex', 'hidden'); }
+
+    async function submitStudent() {
+      await postAction({
+        action: 'addStudent',
+        studentId: document.getElementById('m-id').value.trim(),
+        name: document.getElementById('m-name').value.trim(),
+        grade: document.getElementById('m-grade').value.trim(),
+        parentName: document.getElementById('m-pname').value.trim(),
+        parentWhatsApp: document.getElementById('m-wa').value.trim(),
+        monthlyFee: document.getElementById('m-fee').value.trim()
+      });
+      closeAddModal();
+    }
+
+    function startScanner() {
+      if (qrScanner) return;
+      qrScanner = new Html5Qrcode('qr-reader');
+      qrScanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: 220 },
+        (decodedText) => {
+          const stu = students.find(s => String(s.StudentID) === String(decodedText).trim());
+          const box = document.getElementById('scan-result');
+          box.classList.remove('hidden');
+          if (stu) {
+            box.textContent = `Marked present: ${stu.Name} (${stu.StudentID})`;
+            markAttendance(stu.StudentID, stu.Name, stu.ParentWhatsApp);
+          } else {
+            box.textContent = `Unknown QR: ${decodedText}`;
+          }
+        }
+      ).catch(() => {});
+    }
+
+    function stopScanner() {
+      if (!qrScanner) return;
+      qrScanner.stop().then(() => { qrScanner.clear(); qrScanner = null; }).catch(() => {});
+    }
+
+    function renderQRCards() {
+      const grid = document.getElementById('qr-cards-grid');
+      grid.innerHTML = '';
+      students.forEach(s => {
+        const card = document.createElement('div');
+        card.className = 'border rounded-xl p-4 flex flex-col items-center gap-2';
+        const qrDiv = document.createElement('div');
+        card.innerHTML = `<div class="font-bold">${s.Name}</div><div class="text-xs text-slate-500">${s.StudentID} • ${s.Grade}</div>`;
+        card.appendChild(qrDiv);
+        grid.appendChild(card);
+        new QRCode(qrDiv, { text: String(s.StudentID), width: 120, height: 120 });
+      });
+    }
+
+    async function loadParentPortal(presetId) {
+      const id = (presetId || document.getElementById('parent-id-input').value).trim();
+      if (!id || !GOOGLE_SHEET_API_URL.startsWith('http')) return;
+      const res = await fetch(`${GOOGLE_SHEET_API_URL}?action=getParentView&id=${encodeURIComponent(id)}`);
+      const data = await res.json();
+      const out = document.getElementById('parent-output');
+      out.classList.remove('hidden');
+      if (data.status !== 'ok') {
+        out.textContent = 'Student not found.';
+        return;
+      }
+      const thisMonth = new Date().toISOString().slice(0, 7);
+      const daysThisMonth = (data.history || []).filter(h => String(h.Date).startsWith(thisMonth)).length;
+      out.innerHTML = `
+        <div class="font-bold text-lg">${data.student.Name} (${data.student.StudentID})</div>
+        <div class="mt-2">Days attended this month: <strong>${daysThisMonth}</strong></div>
+        <div>Fee status: <strong>${data.student.FeeStatus}</strong></div>
+      `;
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('parent')) {
+      switchTab('parent');
+      document.getElementById('parent-id-input').value = params.get('parent');
+      loadData().then(() => loadParentPortal(params.get('parent')));
+    } else {
+      loadData();
+    }
+  </script>
+</body>
+</html>
