@@ -3,352 +3,1521 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ClassPulse</title>
+  <title>ClassPulse — Smart Tuition Attendance & Fees</title>
+  <!-- PWA Manifest & Theme Color -->
   <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#2563eb" />
+  <meta name="theme-color" content="#4f46e5" />
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/html5-qrcode"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <!-- Google Fonts: Inter + Noto Sans Sinhala + Noto Sans Tamil -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <!-- QR Code Generator Library (qrcodejs) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- HTML5 QR Code Scanner Library -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans Sinhala', 'Noto Sans Tamil', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              indigo: '#4f46e5',
+              purple: '#7c3aed',
+              teal: '#0d9488',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans Sinhala', 'Noto Sans Tamil', sans-serif;
+      background-color: #f4f6fb;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .gradient-header {
+      background: linear-gradient(135deg, #312e81 0%, #4f46e5 45%, #7c3aed 80%, #0d9488 100%);
+    }
+    .card-shadow {
+      box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+    }
+    .qr-scan-line {
+      animation: scanMove 2.2s ease-in-out infinite;
+    }
+    @keyframes scanMove {
+      0%, 100% { top: 10%; }
+      50% { top: 85%; }
+    }
+    /* Custom scrollbar for clean tables */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    /* Print styling for QR Cards */
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+      .print-grid {
+        display: grid !important;
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 16px !important;
+      }
+      .qr-id-card {
+        break-inside: avoid;
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+      }
+    }
+  </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
-  <header class="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white shadow">
-    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="text-2xl font-bold tracking-tight">ClassPulse</h1>
-        <p id="subtitle" class="text-xs text-blue-100">Attendance, QR Check-In & Parent Fee Portal</p>
-      </div>
-      <div class="flex items-center gap-2 bg-white/15 p-1 rounded-xl">
-        <button onclick="setLang('en')" id="btn-en" class="px-3 py-1 rounded-lg text-sm font-semibold bg-white text-blue-700">EN</button>
-        <button onclick="setLang('si')" id="btn-si" class="px-3 py-1 rounded-lg text-sm font-semibold text-white">සිං</button>
-        <button onclick="setLang('ta')" id="btn-ta" class="px-3 py-1 rounded-lg text-sm font-semibold text-white">தமி</button>
-      </div>
-    </div>
-  </header>
+<body class="text-slate-800 pb-24 md:pb-10">
 
-  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
-    <!-- Nav Tabs -->
-    <div class="flex flex-wrap gap-2">
-      <button onclick="switchTab('dashboard')" class="tab-btn px-4 py-2 rounded-xl bg-blue-600 text-white font-medium" data-tab="dashboard" id="nav-dashboard">Dashboard</button>
-      <button onclick="switchTab('scanner')" class="tab-btn px-4 py-2 rounded-xl bg-white text-slate-700 border font-medium" data-tab="scanner" id="nav-scanner">QR Scanner</button>
-      <button onclick="switchTab('cards')" class="tab-btn px-4 py-2 rounded-xl bg-white text-slate-700 border font-medium" data-tab="cards" id="nav-cards">QR Cards</button>
-      <button onclick="switchTab('parent')" class="tab-btn px-4 py-2 rounded-xl bg-white text-slate-700 border font-medium" data-tab="parent" id="nav-parent">Parent Portal</button>
-    </div>
-
-    <!-- KPI Cards -->
-    <section class="grid grid-cols-2 md:grid-cols-4 gap-4">
-      <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-emerald-500">
-        <div class="text-xs text-slate-500" id="kpi-present-lbl">Present Today</div>
-        <div class="text-2xl font-bold text-emerald-600 mt-1" id="kpi-present">0</div>
-      </div>
-      <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-rose-500">
-        <div class="text-xs text-slate-500" id="kpi-absent-lbl">Absent Today</div>
-        <div class="text-2xl font-bold text-rose-600 mt-1" id="kpi-absent">0</div>
-      </div>
-      <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-blue-500">
-        <div class="text-xs text-slate-500" id="kpi-paid-lbl">Fees Paid</div>
-        <div class="text-2xl font-bold text-blue-600 mt-1" id="kpi-paid">0</div>
-      </div>
-      <div class="bg-white rounded-2xl p-4 shadow-sm border-l-4 border-amber-500">
-        <div class="text-xs text-slate-500" id="kpi-pending-lbl">Fees Pending</div>
-        <div class="text-2xl font-bold text-amber-600 mt-1" id="kpi-pending">0</div>
-      </div>
-    </section>
-
-    <!-- Dashboard Tab -->
-    <section id="tab-dashboard" class="bg-white rounded-2xl p-5 shadow-sm space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-lg font-bold" id="tbl-title">Students & Fees</h2>
-        <div class="flex gap-2">
-          <button onclick="loadData()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-medium" id="btn-refresh">Sync Sheet</button>
-          <button onclick="openAddModal()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium" id="btn-add">+ Add Student</button>
+  <!-- ===================================================================== -->
+  <!-- TOP HEADER WITH TRILINGUAL LANGUAGE TOGGLE (EN | සිං | தமி)           -->
+  <!-- ===================================================================== -->
+  <header class="gradient-header text-white sticky top-0 z-40 shadow-lg no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30 shadow-inner">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10M12 7v10" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-none flex items-center gap-2">
+            ClassPulse
+            <span class="text-[10px] font-semibold uppercase tracking-wider bg-teal-400/30 border border-teal-200/40 px-2 py-0.5 rounded-full">LK</span>
+          </h1>
+          <p id="hdr-subtitle" class="text-xs text-indigo-100 mt-0.5 font-medium">Smart Tuition Attendance & Fees</p>
         </div>
       </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-sm text-left">
-          <thead class="bg-slate-100 text-slate-600">
-            <tr>
-              <th class="p-3">ID</th>
-              <th class="p-3">Name</th>
-              <th class="p-3">Grade</th>
-              <th class="p-3">Fee Status</th>
-              <th class="p-3">Actions</th>
-            </tr>
-          </thead>
-          <tbody id="students-tbody" class="divide-y"></tbody>
-        </table>
+
+      <!-- Right Side: Language Toggle + Add Student -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Prominent Trilingual Pill Toggle -->
+        <div class="bg-black/25 backdrop-blur-md p-1 rounded-2xl border border-white/20 flex items-center" role="group" aria-label="Language toggle">
+          <button onclick="setLanguage('en')" id="lang-en" class="lang-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all">EN</button>
+          <button onclick="setLanguage('si')" id="lang-si" class="lang-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all">සිං</button>
+          <button onclick="setLanguage('ta')" id="lang-ta" class="lang-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition-all">தமி</button>
+        </div>
+
+        <button onclick="openAddStudentModal()" class="hidden sm:inline-flex items-center gap-1.5 bg-white text-indigo-700 hover:bg-indigo-50 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <span id="btn-add-student-top">Add Student</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Desktop Navigation Tabs -->
+    <nav class="hidden md:block max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-white/15">
+      <div class="flex items-center gap-2 py-2">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-tab-desktop px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2"></button>
+        <button onclick="switchTab('scanner')" data-tab="scanner" class="nav-tab-desktop px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2"></button>
+        <button onclick="switchTab('cards')" data-tab="cards" class="nav-tab-desktop px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2"></button>
+        <button onclick="switchTab('parent')" data-tab="parent" class="nav-tab-desktop px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2"></button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT CONTAINER                                                -->
+  <!-- ===================================================================== -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+
+    <!-- Backend Sync Notice Banner (Easy Google Sheets Setup) -->
+    <div id="sync-banner" class="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm no-print">
+      <div class="flex items-center gap-2.5 text-amber-900">
+        <span class="w-8 h-8 rounded-xl bg-amber-200/70 flex items-center justify-center shrink-0">💾</span>
+        <div>
+          <span class="font-bold" id="sync-title">Demo Mode (Local Storage Active)</span>
+          <span class="hidden sm:inline text-amber-800" id="sync-desc"> — Data saves automatically in your browser. Paste your Google Sheet URL inside the code to sync online.</span>
+        </div>
+      </div>
+      <button onclick="openAddStudentModal()" class="sm:hidden bg-indigo-600 text-white px-3 py-1.5 rounded-xl font-bold text-xs shadow-sm">
+        + <span id="btn-add-student-mob">Add</span>
+      </button>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- VIEW 1: TEACHER DASHBOARD                                         -->
+    <!-- ================================================================= -->
+    <section id="view-dashboard" class="space-y-6">
+      <!-- 4 Colorful KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+        <!-- Today Present -->
+        <div class="bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl p-4 sm:p-5 text-white card-shadow relative overflow-hidden">
+          <div class="absolute -right-4 -top-4 w-20 h-20 bg-white/15 rounded-full"></div>
+          <p id="kpi-present-label" class="text-xs sm:text-sm font-medium text-emerald-50">Today Present</p>
+          <div class="flex items-baseline gap-2 mt-2">
+            <span id="kpi-present-val" class="text-3xl sm:text-4xl font-extrabold">0</span>
+            <span id="kpi-total-sub-1" class="text-xs text-emerald-100">/ 5</span>
+          </div>
+          <div class="mt-2 inline-flex items-center gap-1 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+            <span>✅</span> <span id="kpi-present-badge">Checked in</span>
+          </div>
+        </div>
+
+        <!-- Today Absent -->
+        <div class="bg-gradient-to-br from-rose-500 to-pink-600 rounded-2xl p-4 sm:p-5 text-white card-shadow relative overflow-hidden">
+          <div class="absolute -right-4 -top-4 w-20 h-20 bg-white/15 rounded-full"></div>
+          <p id="kpi-absent-label" class="text-xs sm:text-sm font-medium text-rose-50">Today Absent</p>
+          <div class="flex items-baseline gap-2 mt-2">
+            <span id="kpi-absent-val" class="text-3xl sm:text-4xl font-extrabold">0</span>
+            <span id="kpi-total-sub-2" class="text-xs text-rose-100">/ 5</span>
+          </div>
+          <div class="mt-2 inline-flex items-center gap-1 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+            <span>⏳</span> <span id="kpi-absent-badge">Not scanned</span>
+          </div>
+        </div>
+
+        <!-- Fees Paid -->
+        <div class="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl p-4 sm:p-5 text-white card-shadow relative overflow-hidden">
+          <div class="absolute -right-4 -top-4 w-20 h-20 bg-white/15 rounded-full"></div>
+          <p id="kpi-paid-label" class="text-xs sm:text-sm font-medium text-indigo-50">Fees Paid</p>
+          <div class="flex items-baseline gap-2 mt-2">
+            <span id="kpi-paid-val" class="text-3xl sm:text-4xl font-extrabold">0</span>
+            <span id="kpi-paid-amt" class="text-xs text-indigo-100 font-semibold">Rs. 0</span>
+          </div>
+          <div class="mt-2 inline-flex items-center gap-1 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+            <span>💳</span> <span id="kpi-paid-badge">Completed</span>
+          </div>
+        </div>
+
+        <!-- Fees Pending -->
+        <div class="bg-gradient-to-br from-amber-500 to-orange-500 rounded-2xl p-4 sm:p-5 text-white card-shadow relative overflow-hidden">
+          <div class="absolute -right-4 -top-4 w-20 h-20 bg-white/15 rounded-full"></div>
+          <p id="kpi-pending-label" class="text-xs sm:text-sm font-medium text-amber-50">Fees Pending</p>
+          <div class="flex items-baseline gap-2 mt-2">
+            <span id="kpi-pending-val" class="text-3xl sm:text-4xl font-extrabold">0</span>
+            <span id="kpi-pending-amt" class="text-xs text-amber-100 font-semibold">Rs. 0</span>
+          </div>
+          <div class="mt-2 inline-flex items-center gap-1 bg-white/20 px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+            <span>🔔</span> <span id="kpi-pending-badge">Remind via WA</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Attendance Visualization (Last 4 Class Days) + Quick Fee Reminder Schedule -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 bg-white rounded-2xl p-5 card-shadow border border-slate-100">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 id="chart-title" class="text-base sm:text-lg font-bold text-slate-800">Recent Class Attendance</h2>
+              <p id="chart-subtitle" class="text-xs text-slate-500">Last 4 class days overview</p>
+            </div>
+            <span class="text-xs font-semibold bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full" id="chart-month-badge">December 2026</span>
+          </div>
+          <div id="attendance-bars" class="grid grid-cols-4 gap-3 sm:gap-6 items-end h-44 pt-4">
+            <!-- Dynamically rendered bars -->
+          </div>
+        </div>
+
+        <!-- Monthly WhatsApp Reminder Schedule Card -->
+        <div class="bg-gradient-to-br from-slate-900 to-indigo-950 rounded-2xl p-5 text-white card-shadow flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-2 text-teal-300 text-xs font-bold uppercase tracking-wider mb-2">
+              <span>📲</span> <span id="rem-card-eyebrow">Auto Fee Reminders</span>
+            </div>
+            <h3 id="rem-card-title" class="text-lg font-bold leading-snug">First Week WhatsApp Schedule</h3>
+            <p id="rem-card-desc" class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+              Send polite monthly tuition fee reminders to pending parents during the 1st week.
+            </p>
+            <div class="mt-4 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between bg-white/10 rounded-xl px-3 py-2">
+                <span id="rem-slot-1">1st Week Start (Day 2)</span>
+                <span class="bg-teal-400/20 text-teal-200 px-2 py-0.5 rounded-full font-semibold">Active</span>
+              </div>
+              <div class="flex items-center justify-between bg-white/10 rounded-xl px-3 py-2">
+                <span id="rem-slot-2">Mid Week (Day 4)</span>
+                <span class="bg-teal-400/20 text-teal-200 px-2 py-0.5 rounded-full font-semibold">Active</span>
+              </div>
+              <div class="flex items-center justify-between bg-white/10 rounded-xl px-3 py-2">
+                <span id="rem-slot-3">Week End (Day 7)</span>
+                <span class="bg-amber-400/20 text-amber-200 px-2 py-0.5 rounded-full font-semibold">Final</span>
+              </div>
+            </div>
+          </div>
+          <button onclick="sendBulkFeeReminder()" class="mt-5 w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold py-2.5 rounded-xl text-sm shadow-lg transition-all flex items-center justify-center gap-2">
+            <span>💬</span> <span id="btn-bulk-remind">Remind All Pending</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Student Table Card -->
+      <div class="bg-white rounded-2xl card-shadow border border-slate-100 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 id="table-title" class="text-base sm:text-lg font-bold text-slate-800">Student Directory & Fee Status</h2>
+            <p id="table-subtitle" class="text-xs text-slate-500">Manage attendance, QR cards & WhatsApp notifications</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              id="search-input"
+              oninput="renderDashboard()"
+              placeholder="Search name or ID..."
+              class="w-full sm:w-52 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            <select
+              id="fee-filter"
+              onchange="renderDashboard()"
+              class="px-3 py-2 rounded-xl border border-slate-200 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+            >
+              <option value="all" id="opt-filter-all">All Fees</option>
+              <option value="paid" id="opt-filter-paid">Paid</option>
+              <option value="pending" id="opt-filter-pending">Pending</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[780px]">
+            <thead>
+              <tr class="bg-slate-50/80 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-100">
+                <th class="px-5 py-3.5 font-bold" id="th-id">ID</th>
+                <th class="px-5 py-3.5 font-bold" id="th-name">Student Name</th>
+                <th class="px-5 py-3.5 font-bold" id="th-grade">Grade</th>
+                <th class="px-5 py-3.5 font-bold" id="th-att">Month Attendance</th>
+                <th class="px-5 py-3.5 font-bold" id="th-today">Today</th>
+                <th class="px-5 py-3.5 font-bold" id="th-fee">Fee Status</th>
+                <th class="px-5 py-3.5 font-bold text-right" id="th-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="student-table-body" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <!-- Scanner Tab -->
-    <section id="tab-scanner" class="hidden bg-white rounded-2xl p-5 shadow-sm space-y-4">
-      <h2 class="text-lg font-bold" id="scan-title">Scan Student QR Code</h2>
-      <div id="qr-reader" class="max-w-md mx-auto rounded-xl overflow-hidden border"></div>
-      <div id="scan-result" class="p-4 rounded-xl bg-emerald-50 text-emerald-800 hidden"></div>
+    <!-- ================================================================= -->
+    <!-- VIEW 2: QR SCANNER & ATTENDANCE                                   -->
+    <!-- ================================================================= -->
+    <section id="view-scanner" class="hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Camera Scanner Card -->
+        <div class="bg-white rounded-2xl p-5 sm:p-6 card-shadow border border-slate-100">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 id="scan-title" class="text-lg font-bold text-slate-800">QR Code Attendance Scanner</h2>
+              <p id="scan-subtitle" class="text-xs text-slate-500">Point your phone camera at the student's QR card</p>
+            </div>
+            <span class="bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Live
+            </span>
+          </div>
+
+          <!-- Camera Frame Container -->
+          <div class="relative rounded-2xl overflow-hidden bg-slate-900 aspect-square max-w-sm mx-auto flex flex-col items-center justify-center border-4 border-indigo-100">
+            <div id="qr-reader" class="w-full h-full"></div>
+            <div id="camera-placeholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-white bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900">
+              <div class="w-48 h-48 border-2 border-dashed border-teal-400/70 rounded-2xl relative flex items-center justify-center mb-4">
+                <div class="absolute left-2 right-2 h-0.5 bg-teal-400 shadow-[0_0_12px_#2dd4bf] qr-scan-line"></div>
+                <svg class="w-16 h-16 text-white/30" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/>
+                </svg>
+              </div>
+              <button onclick="startCameraScanner()" class="bg-gradient-to-r from-indigo-500 to-teal-500 hover:opacity-95 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-lg transition-all">
+                📷 <span id="btn-start-cam">Start Camera Scanner</span>
+              </button>
+              <p id="cam-note" class="text-[11px] text-slate-300 mt-2">Or use the quick demo scan buttons →</p>
+            </div>
+          </div>
+
+          <div class="mt-4 flex justify-center">
+            <button id="btn-stop-cam" onclick="stopCameraScanner()" class="hidden text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 px-4 py-2 rounded-xl">
+              Stop Camera
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Simulate Scan + Instant WhatsApp Notification Preview -->
+        <div class="space-y-5">
+          <div class="bg-white rounded-2xl p-5 card-shadow border border-slate-100">
+            <h3 id="sim-title" class="text-base font-bold text-slate-800 flex items-center gap-2">
+              <span>⚡</span> <span id="sim-title-text">Quick Demo QR Scan</span>
+            </h3>
+            <p id="sim-subtitle" class="text-xs text-slate-500 mt-0.5 mb-4">Tap any student below to simulate scanning their QR card instantly:</p>
+            <div id="sim-buttons-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Instant WhatsApp Notification Preview Card -->
+          <div id="wa-preview-card" class="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl p-5 border-2 border-emerald-200 card-shadow hidden">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold">✓</span>
+                <div>
+                  <h4 id="wa-prev-title" class="text-sm font-bold text-emerald-900">Attendance Marked!</h4>
+                  <p id="wa-prev-sub" class="text-xs text-emerald-700">Ready to notify parent on WhatsApp</p>
+                </div>
+              </div>
+              <span id="wa-prev-time" class="text-[11px] font-bold bg-white text-emerald-700 px-2.5 py-1 rounded-full border border-emerald-200"></span>
+            </div>
+
+            <div class="bg-white rounded-xl p-3.5 text-sm text-slate-700 whitespace-pre-line border border-emerald-100 shadow-inner leading-relaxed" id="wa-prev-msg"></div>
+
+            <a id="wa-prev-link" href="#" target="_blank" rel="noopener" class="mt-4 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-sm shadow-md flex items-center justify-center gap-2 transition-all">
+              <span>📲</span> <span id="btn-send-wa-now">Send WhatsApp Message</span>
+            </a>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- QR Cards Tab -->
-    <section id="tab-cards" class="hidden bg-white rounded-2xl p-5 shadow-sm space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg font-bold">Printable QR Cards</h2>
-        <button onclick="window.print()" class="px-3 py-2 rounded-xl bg-slate-800 text-white text-sm">Print</button>
+    <!-- ================================================================= -->
+    <!-- VIEW 3: PRINTABLE QR ID CARDS                                     -->
+    <!-- ================================================================= -->
+    <section id="view-cards" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl p-4 sm:p-5 card-shadow border border-slate-100 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div>
+          <h2 id="cards-title" class="text-lg font-bold text-slate-800">Printable Student QR ID Cards</h2>
+          <p id="cards-subtitle" class="text-xs text-slate-500">Print and laminate these cards for students to scan at class entry</p>
+        </div>
+        <button onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-md flex items-center gap-2 transition-all">
+          <span>🖨️</span> <span id="btn-print-cards">Print All Cards</span>
+        </button>
       </div>
-      <div id="qr-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
+
+      <div id="qr-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 print-grid">
+        <!-- Generated QR Cards -->
+      </div>
     </section>
 
-    <!-- Parent Portal Tab -->
-    <section id="tab-parent" class="hidden bg-white rounded-2xl p-5 shadow-sm space-y-4">
-      <h2 class="text-lg font-bold">Parent Portal Check</h2>
-      <div class="flex gap-2 max-w-md">
-        <input id="parent-id-input" placeholder="e.g. CP-101" class="flex-1 border rounded-xl px-3 py-2" />
-        <button onclick="loadParentPortal()" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-medium">Check</button>
+    <!-- ================================================================= -->
+    <!-- VIEW 4: PARENT PORTAL (LINK PREVIEW)                              -->
+    <!-- ================================================================= -->
+    <section id="view-parent" class="hidden space-y-6">
+      <!-- Demo Selector for Teacher to preview any student's parent link -->
+      <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="flex items-center gap-2 text-indigo-900 text-sm font-semibold">
+          <span>🔗</span> <span id="parent-preview-bar">Preview Parent Link For:</span>
+        </div>
+        <select id="parent-student-select" onchange="renderParentPortal()" class="px-3.5 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-bold text-indigo-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <!-- Populated by JS -->
+        </select>
       </div>
-      <div id="parent-output" class="p-4 rounded-xl bg-slate-50 border hidden"></div>
+
+      <!-- Mobile-Frame Styled Parent View -->
+      <div class="max-w-lg mx-auto bg-white rounded-3xl overflow-hidden card-shadow border border-slate-100">
+        <!-- Header -->
+        <div class="gradient-header p-6 text-white text-center relative">
+          <p id="pp-badge" class="inline-block text-[11px] font-bold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full mb-2">Parent Portal • ClassPulse</p>
+          <h2 id="pp-student-name" class="text-2xl font-extrabold">Kasun Perera</h2>
+          <p id="pp-student-meta" class="text-xs text-indigo-100 mt-1">CP-001 • Grade 11 (O/L)</p>
+        </div>
+
+        <div class="p-6 space-y-5">
+          <!-- Fee Status Banner -->
+          <div id="pp-fee-banner" class="rounded-2xl p-4 flex items-center gap-3.5 border-2">
+            <!-- Dynamically styled Paid/Pending -->
+          </div>
+
+          <!-- Monthly Attendance Summary -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="bg-slate-50 rounded-2xl p-4 text-center border border-slate-100">
+              <p id="pp-days-label" class="text-xs font-semibold text-slate-500">Days Attended</p>
+              <p id="pp-days-val" class="text-3xl font-extrabold text-indigo-600 mt-1">6</p>
+              <p id="pp-month-label" class="text-[11px] text-slate-400 mt-0.5">December 2026</p>
+            </div>
+            <div class="bg-slate-50 rounded-2xl p-4 text-center border border-slate-100">
+              <p id="pp-fee-amt-label" class="text-xs font-semibold text-slate-500">Monthly Fee</p>
+              <p id="pp-fee-amt-val" class="text-2xl font-extrabold text-slate-800 mt-2">Rs. 2,500</p>
+              <p id="pp-fee-status-mini" class="text-[11px] font-bold mt-1 text-emerald-600">Paid</p>
+            </div>
+          </div>
+
+          <!-- Attendance History Badges -->
+          <div>
+            <h3 id="pp-history-title" class="text-sm font-bold text-slate-700 mb-3">Recent Class Attendance</h3>
+            <div id="pp-history-list" class="grid grid-cols-2 gap-2.5">
+              <!-- Badges -->
+            </div>
+          </div>
+
+          <!-- Share/Contact Class -->
+          <a id="pp-wa-teacher" href="https://wa.me/94771234567" target="_blank" rel="noopener" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-xl text-sm flex items-center justify-center gap-2 transition-all">
+            <span>💬</span> <span id="pp-contact-btn">Contact Teacher on WhatsApp</span>
+          </a>
+        </div>
+      </div>
     </section>
   </main>
 
-  <!-- Add Student Modal -->
-  <div id="add-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-3">
-      <h3 class="text-lg font-bold">Add Student</h3>
-      <input id="m-id" placeholder="StudentID (e.g. CP-102)" class="w-full border rounded-xl px-3 py-2" />
-      <input id="m-name" placeholder="Student Name" class="w-full border rounded-xl px-3 py-2" />
-      <input id="m-grade" placeholder="Grade (e.g. Grade 10)" class="w-full border rounded-xl px-3 py-2" />
-      <input id="m-pname" placeholder="Parent Name" class="w-full border rounded-xl px-3 py-2" />
-      <input id="m-wa" placeholder="Parent WhatsApp (e.g. 94771234567)" class="w-full border rounded-xl px-3 py-2" />
-      <input id="m-fee" placeholder="Monthly Fee (e.g. 2500)" class="w-full border rounded-xl px-3 py-2" />
-      <div class="flex justify-end gap-2 pt-2">
-        <button onclick="closeAddModal()" class="px-4 py-2 rounded-xl border">Cancel</button>
-        <button onclick="submitStudent()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white">Save</button>
+  <!-- ===================================================================== -->
+  <!-- MOBILE BOTTOM NAVIGATION BAR                                          -->
+  <!-- ===================================================================== -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 px-2 py-2 flex items-center justify-around shadow-[0_-4px_20px_rgba(0,0,0,0.06)] no-print">
+    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-tab-mobile flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-all"></button>
+    <button onclick="switchTab('scanner')" data-tab="scanner" class="nav-tab-mobile flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-all"></button>
+    <button onclick="switchTab('cards')" data-tab="cards" class="nav-tab-mobile flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-all"></button>
+    <button onclick="switchTab('parent')" data-tab="parent" class="nav-tab-mobile flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-all"></button>
+  </nav>
+
+  <!-- ===================================================================== -->
+  <!-- ADD STUDENT MODAL                                                     -->
+  <!-- ===================================================================== -->
+  <div id="add-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-3xl w-full max-w-md p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="modal-add-title" class="text-lg font-extrabold text-slate-800">Add New Student</h3>
+        <button onclick="closeAddStudentModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-bold">✕</button>
       </div>
+      <form onsubmit="handleAddStudent(event)" class="space-y-3.5">
+        <div>
+          <label id="lbl-name" class="block text-xs font-bold text-slate-600 mb-1">Student Name</label>
+          <input id="inp-name" required type="text" placeholder="e.g. Nimal Perera" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label id="lbl-grade" class="block text-xs font-bold text-slate-600 mb-1">Grade / Class</label>
+            <input id="inp-grade" required type="text" value="Grade 11" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label id="lbl-fee" class="block text-xs font-bold text-slate-600 mb-1">Monthly Fee (Rs.)</label>
+            <input id="inp-fee" required type="number" value="2500" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+        </div>
+        <div>
+          <label id="lbl-phone" class="block text-xs font-bold text-slate-600 mb-1">Parent WhatsApp (+94 format)</label>
+          <input id="inp-phone" required type="tel" placeholder="+94771234567" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+        <button type="submit" class="w-full gradient-header text-white font-bold py-3 rounded-xl shadow-lg hover:opacity-95 transition-all mt-2">
+          <span id="btn-save-student">Save Student</span>
+        </button>
+      </form>
     </div>
   </div>
 
-  <script>
-    const GOOGLE_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbwES6Y8hJ_Uh_QEgjxx6Y3zXRsYAvU6O9Jv9nOljD2gK-AYleVs5x9i3VnIeDcrWRrHNg/exec';
+  <!-- ===================================================================== -->
+  <!-- TOAST NOTIFICATION                                                    -->
+  <!-- ===================================================================== -->
+  <div id="toast" class="fixed top-20 right-4 z-50 hidden bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl text-sm font-semibold flex items-center gap-2.5 max-w-sm border border-white/10">
+    <span id="toast-icon">✅</span>
+    <span id="toast-msg">Success</span>
+  </div>
 
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // EASY BACKEND CONFIGURATION (Google Sheets + Apps Script Web App URL)
+    // Paste your deployed Apps Script URL between the quotes below when ready.
+    // While empty (""), the app saves everything locally in the browser!
+    // =========================================================================
+    const GOOGLE_SHEET_API_URL = "";
+
+    const STORAGE_KEY = "classpulse_lk_students_v1";
+    const LANG_KEY = "classpulse_lk_lang_v1";
+
+    // Default 5 Realistic Sri Lankan Students
+    const DEFAULT_STUDENTS = [
+      {
+        id: "CP-001",
+        name: "Kasun Perera",
+        grade: "Grade 11 (O/L)",
+        parentPhone: "+94771234561",
+        monthlyFee: 2500,
+        monthAttendance: 6,
+        presentToday: true,
+        feeStatus: "paid",
+        history: ["Dec 05", "Dec 12", "Dec 19", "Dec 26"],
+      },
+      {
+        id: "CP-002",
+        name: "Nethmi Silva",
+        grade: "Grade 11 (O/L)",
+        parentPhone: "+94712345672",
+        monthlyFee: 2500,
+        monthAttendance: 5,
+        presentToday: true,
+        feeStatus: "pending",
+        history: ["Dec 05", "Dec 12", "Dec 26"],
+      },
+      {
+        id: "CP-003",
+        name: "Kavishan Raj",
+        grade: "Grade 10",
+        parentPhone: "+94763456783",
+        monthlyFee: 2200,
+        monthAttendance: 4,
+        presentToday: false,
+        feeStatus: "paid",
+        history: ["Dec 05", "Dec 12", "Dec 19"],
+      },
+      {
+        id: "CP-004",
+        name: "Fathima Zahra",
+        grade: "Grade 11 (O/L)",
+        parentPhone: "+94754567894",
+        monthlyFee: 2500,
+        monthAttendance: 6,
+        presentToday: true,
+        feeStatus: "paid",
+        history: ["Dec 05", "Dec 12", "Dec 19", "Dec 26"],
+      },
+      {
+        id: "CP-005",
+        name: "Sithum Jayawardena",
+        grade: "Grade 10",
+        parentPhone: "+94785678905",
+        monthlyFee: 2200,
+        monthAttendance: 3,
+        presentToday: false,
+        feeStatus: "pending",
+        history: ["Dec 05", "Dec 19"],
+      },
+    ];
+
+    // Trilingual Translations Dictionary (EN | SI | TA)
     const I18N = {
       en: {
-        subtitle: 'Attendance, QR Check-In & Parent Fee Portal',
-        dashboard: 'Dashboard', scanner: 'QR Scanner', cards: 'QR Cards', parent: 'Parent Portal',
-        present: 'Present Today', absent: 'Absent Today', paid: 'Fees Paid', pending: 'Fees Pending',
-        tblTitle: 'Students & Fees', refresh: 'Sync Sheet', add: '+ Add Student', scanTitle: 'Scan Student QR Code'
+        subtitle: "Smart Tuition Attendance & Fees",
+        addStudent: "Add Student",
+        addShort: "Add",
+        syncTitle: "Demo Mode (Local Storage Active)",
+        syncDesc: " — Data saves automatically in your browser. Paste your Google Sheet URL inside the code to sync online.",
+        tabs: {
+          dashboard: "Dashboard",
+          scanner: "QR Scan",
+          cards: "QR Cards",
+          parent: "Parent Portal",
+        },
+        kpiPresent: "Today Present",
+        kpiAbsent: "Today Absent",
+        kpiPaid: "Fees Paid",
+        kpiPending: "Fees Pending",
+        kpiPresentBadge: "Checked in",
+        kpiAbsentBadge: "Not scanned",
+        kpiPaidBadge: "Completed",
+        kpiPendingBadge: "Remind via WA",
+        chartTitle: "Recent Class Attendance",
+        chartSubtitle: "Last 4 class days overview",
+        monthBadge: "December 2026",
+        remEyebrow: "Auto Fee Reminders",
+        remTitle: "First Week WhatsApp Schedule",
+        remDesc: "Send polite monthly tuition fee reminders to pending parents during the 1st week.",
+        remSlot1: "1st Week Start (Day 2)",
+        remSlot2: "Mid Week (Day 4)",
+        remSlot3: "Week End (Day 7)",
+        bulkRemind: "Remind All Pending",
+        tableTitle: "Student Directory & Fee Status",
+        tableSubtitle: "Manage attendance, QR cards & WhatsApp notifications",
+        searchPlaceholder: "Search name or ID...",
+        filterAll: "All Fees",
+        filterPaid: "Paid",
+        filterPending: "Pending",
+        thId: "ID",
+        thName: "Student Name",
+        thGrade: "Grade",
+        thAtt: "Month Att.",
+        thToday: "Today",
+        thFee: "Fee Status",
+        thActions: "Actions",
+        present: "Present",
+        absent: "Absent",
+        paid: "Paid",
+        pending: "Pending",
+        days: "days",
+        btnQR: "QR",
+        btnMarkPaid: "Mark Paid",
+        btnRemind: "Remind",
+        scanTitle: "QR Code Attendance Scanner",
+        scanSubtitle: "Point your phone camera at the student's QR card",
+        btnStartCam: "Start Camera Scanner",
+        camNote: "Or use the quick demo scan buttons →",
+        simTitle: "Quick Demo QR Scan",
+        simSubtitle: "Tap any student below to simulate scanning their QR card instantly:",
+        waPrevTitle: "Attendance Marked!",
+        waPrevSub: "Ready to notify parent on WhatsApp",
+        btnSendWA: "Send WhatsApp Message",
+        cardsTitle: "Printable Student QR ID Cards",
+        cardsSubtitle: "Print and laminate these cards for students to scan at class entry",
+        btnPrint: "Print All Cards",
+        parentBar: "Preview Parent Link For:",
+        ppBadge: "Parent Portal • ClassPulse",
+        ppDaysLabel: "Days Attended",
+        ppFeeAmtLabel: "Monthly Fee",
+        ppHistoryTitle: "Recent Class Attendance",
+        ppContactBtn: "Contact Teacher on WhatsApp",
+        ppPaidTitle: "Tuition Fee Paid — Thank You!",
+        ppPaidSub: "Thank you for supporting your child's education this month.",
+        ppPendingTitle: "Monthly Tuition Fee Pending",
+        ppPendingSub: "Please settle the tuition fee at your earliest convenience.",
+        modalAddTitle: "Add New Student",
+        lblName: "Student Name",
+        lblGrade: "Grade / Class",
+        lblFee: "Monthly Fee (Rs.)",
+        lblPhone: "Parent WhatsApp (+94 format)",
+        btnSaveStudent: "Save Student",
+        toastAdded: "Student added successfully!",
+        toastMarkedPresent: "marked Present!",
+        toastFeePaid: "Fee marked as Paid! WhatsApp receipt ready.",
+        waMsgAttend: (name, id, time) =>
+          `Hello Parent! 👋\n\nYour child *${name}* (${id}) arrived safely at class today at *${time}*.\n\n— ClassPulse Tuition`,
+        waMsgReminder: (name, fee, link) =>
+          `Dear Parent, 🙏\n\nThis is a friendly reminder that the tuition fee for *${name}* (*Rs. ${fee}*) for *December 2026* is currently pending.\n\nCheck attendance & fee status:\n${link}\n\nThank you! — ClassPulse`,
+        waMsgThankYou: (name, fee, link) =>
+          `Thank You! 🙏❤️\n\nWe have received the tuition fee of *Rs. ${fee}* for *${name}* for *December 2026*.\n\nView attendance & receipt:\n${link}\n\n— ClassPulse Tuition`,
       },
       si: {
-        subtitle: 'පැමිණීම, QR ස්කෑන් සහ දෙමව්පිය ගාස්තු පෝටලය',
-        dashboard: 'ඩෑෂ්බෝඩ්', scanner: 'QR ස්කෑනර්', cards: 'QR කාඩ්ස්', parent: 'දෙමව්පිය පෝටලය',
-        present: 'අද පැමිණි අය', absent: 'අද නොපැමිණි අය', paid: 'ගෙවූ ගාස්තු', pending: 'ගෙවීමට ඇති',
-        tblTitle: 'ශිෂ්‍යයින් සහ ගාස්තු', refresh: 'සමමුහුර්ත කරන්න', add: '+ ශිෂ්‍යයෙක් එක් කරන්න', scanTitle: 'QR කෝඩ් එක ස්කෑන් කරන්න'
+        subtitle: "පැමිණීම සහ පන්ති ගාස්තු කළමනාකරණය",
+        addStudent: "සිසුවෙකු එක් කරන්න",
+        addShort: "එක් කරන්න",
+        syncTitle: "ඩෙමෝ මාදිලිය (බ්‍රව්සරයේ සුරැකේ)",
+        syncDesc: " — ඔබේ දත්ත ස්වයංක්‍රීයව සුරැකේ. Online සම්බන්ධ කිරීමට Google Sheet URL එක කේතයට දමන්න.",
+        tabs: {
+          dashboard: "ඩෑෂ්බෝඩ්",
+          scanner: "QR ස්කෑන්",
+          cards: "QR කාඩ්",
+          parent: "දෙමව්පිය පිටුව",
+        },
+        kpiPresent: "අද පැමිණි",
+        kpiAbsent: "අද නොපැමිණි",
+        kpiPaid: "ගාස්තු ගෙවූ",
+        kpiPending: "ගෙවීමට ඇති",
+        kpiPresentBadge: "ලකුණු කර ඇත",
+        kpiAbsentBadge: "ස්කෑන් කර නැත",
+        kpiPaidBadge: "සම්පූර්ණයි",
+        kpiPendingBadge: "WhatsApp මගින් දන්වන්න",
+        chartTitle: "මෑතකාලීන පැමිණීම",
+        chartSubtitle: "අවසන් පන්ති දින 4 දත්ත",
+        monthBadge: "2026 දෙසැම්බර්",
+        remEyebrow: "ස්වයංක්‍රීය ගාස්තු සිහිකැඳවීම්",
+        remTitle: "පළමු සතියේ WhatsApp කාලසටහන",
+        remDesc: "මාසයේ පළමු සතියේ ගාස්තු ගෙවීමට ඇති දෙමව්පියන්ට කාරුණිකව මතක් කිරීමේ පණිවිඩ යවන්න.",
+        remSlot1: "පළමු සතියේ ආරම්භය (දින 2)",
+        remSlot2: "සතිය මැද (දින 4)",
+        remSlot3: "සතිය අග (දින 7)",
+        bulkRemind: "සියල්ලන්ටම මතක් කරන්න",
+        tableTitle: "සිසුන්ගේ තොරතුරු සහ ගාස්තු තත්ත්වය",
+        tableSubtitle: "පැමිණීම, QR කාඩ් සහ WhatsApp පණිවිඩ කළමනාකරණය කරන්න",
+        searchPlaceholder: "නම හෝ අංකය සොයන්න...",
+        filterAll: "සියලු ගාස්තු",
+        filterPaid: "ගෙවූ",
+        filterPending: "ගෙවීමට ඇති",
+        thId: "අංකය",
+        thName: "සිසුවාගේ නම",
+        thGrade: "ශ්‍රේණිය",
+        thAtt: "මාසික පැමිණීම",
+        thToday: "අද",
+        thFee: "ගාස්තු තත්ත්වය",
+        thActions: "ක්‍රියා",
+        present: "පැමිණියා",
+        absent: "නොපැමිණි",
+        paid: "ගෙවා ඇත",
+        pending: "ගෙවීමට ඇත",
+        days: "දින",
+        btnQR: "QR",
+        btnMarkPaid: "ගෙව්වා",
+        btnRemind: "මතක් කරන්න",
+        scanTitle: "QR කෝඩ් පැමිණීම් ස්කෑනරය",
+        scanSubtitle: "ඔබේ දුරකථන කැමරාව සිසුවාගේ QR කාඩ්පත වෙත යොමු කරන්න",
+        btnStartCam: "කැමරාව අරඹන්න",
+        camNote: "නැතහොත් දකුණු පස ඇති ඩෙමෝ බොත්තම් භාවිතා කරන්න →",
+        simTitle: "ඉක්මන් ඩෙමෝ QR ස්කෑන්",
+        simSubtitle: "පහත ඕනෑම සිසුවෙකු තෝරා ක්ෂණිකව පැමිණීම ලකුණු කර බලන්න:",
+        waPrevTitle: "පැමිණීම සටහන් විය!",
+        waPrevSub: "දෙමව්පියන්ට WhatsApp පණිවිඩය යැවීමට සූදානම්",
+        btnSendWA: "WhatsApp පණිවිඩය යවන්න",
+        cardsTitle: "මුද්‍රණය කළ හැකි QR හැඳුනුම්පත්",
+        cardsSubtitle: "මෙම කාඩ්පත් මුද්‍රණය කර පන්තියට ඇතුළුවන විට ස්කෑන් කිරීමට භාවිතා කරන්න",
+        btnPrint: "සියලු කාඩ්පත් මුද්‍රණය කරන්න",
+        parentBar: "දෙමව්පිය පිටුව පෙන්වන්න:",
+        ppBadge: "දෙමව්පිය පිටුව • ClassPulse",
+        ppDaysLabel: "පැමිණි දින ගණන",
+        ppFeeAmtLabel: "මාසික ගාස්තුව",
+        ppHistoryTitle: "මෑතකාලීන පැමිණීම් වාර්තාව",
+        ppContactBtn: "ගුරුතුමා සමඟ WhatsApp මගින් සම්බන්ධ වන්න",
+        ppPaidTitle: "පන්ති ගාස්තු ගෙවා ඇත — ස්තූතියි!",
+        ppPaidSub: "මෙම මාසයේ ඔබේ දරුවාගේ අධ්‍යාපනය වෙනුවෙන් ගාස්තු ගෙවූවාට ස්තූතියි.",
+        ppPendingTitle: "මාසික පන්ති ගාස්තු ගෙවීමට ඇත",
+        ppPendingSub: "කරුණාකර ඔබට පහසු වේලාවක මාසික පන්ති ගාස්තුව ගෙවන්න.",
+        modalAddTitle: "නව සිසුවෙකු එක් කරන්න",
+        lblName: "සිසුවාගේ නම",
+        lblGrade: "ශ්‍රේණිය",
+        lblFee: "මාසික ගාස්තුව (රු.)",
+        lblPhone: "දෙමව්පිය WhatsApp අංකය (+94)",
+        btnSaveStudent: "සුරකින්න",
+        toastAdded: "නව සිසුවා සාර්ථකව එක් කරන ලදී!",
+        toastMarkedPresent: "පැමිණීම ලකුණු කරන ලදී!",
+        toastFeePaid: "ගාස්තු ගෙවූ බව සටහන් විය! ස්තූති පණිවිඩය සූදානම්.",
+        waMsgAttend: (name, id, time) =>
+          `ආයුබෝවන් දෙමව්පියනි! 👋\n\nඔබේ දරුවා *${name}* (${id}) අද *${time}* ට පන්තියට ආරක්ෂිතව පැමිණියා.\n\n— ClassPulse`,
+        waMsgReminder: (name, fee, link) =>
+          `ආයුබෝවන් දෙමව්පියනි, 🙏\n\n*2026 දෙසැම්බර්* මාසය සඳහා *${name}* ගේ පන්ති ගාස්තුව (*රු. ${fee}*) තවමත් ගෙවා නොමැති බව කාරුණිකව මතක් කරමු.\n\nපැමිණීම සහ ගාස්තු විස්තර බලන්න:\n${link}\n\nස්තූතියි! — ClassPulse`,
+        waMsgThankYou: (name, fee, link) =>
+          `බොහොම ස්තූතියි! 🙏❤️\n\n*2026 දෙසැම්බර්* මාසය සඳහා *${name}* ගේ පන්ති ගාස්තුව (*රු. ${fee}*) අපට ලැබුණා.\n\nපැමිණීම සහ රිසිට්පත බලන්න:\n${link}\n\n— ClassPulse`,
       },
       ta: {
-        subtitle: 'வருகை, QR ஸ்கேன் & பெற்றோர் கட்டணத் தளம்',
-        dashboard: 'முகப்பு', scanner: 'QR ஸ்கேனர்', cards: 'QR அட்டைகள்', parent: 'பெற்றோர் தளம்',
-        present: 'இன்று வந்தோர்', absent: 'இன்று வராதோர்', paid: 'செலுத்திய கட்டணம்', pending: 'நிலுவைக் கட்டணம்',
-        tblTitle: 'மாணவர்கள் & கட்டணம்', refresh: 'ஒத்திசை', add: '+ மாணவர் சேர்', scanTitle: 'QR குறியீட்டை ஸ்கேன் செய்க'
-      }
+        subtitle: "மாணவர் வருகை மற்றும் கட்டண மேலாண்மை",
+        addStudent: "மாணவரை சேர்",
+        addShort: "சேர்",
+        syncTitle: "டெமோ முறை (உலாவியில் சேமிக்கப்படும்)",
+        syncDesc: " — உங்கள் தரவு தானாக சேமிக்கப்படும். ஆன்லைன் ஒத்திசைவுக்கு Google Sheet URL ஐ சேர்க்கவும்.",
+        tabs: {
+          dashboard: "முகப்பு",
+          scanner: "QR ஸ்கேன்",
+          cards: "QR அட்டை",
+          parent: "பெற்றோர் பக்கம்",
+        },
+        kpiPresent: "இன்று வந்தோர்",
+        kpiAbsent: "வராதோர்",
+        kpiPaid: "கட்டணம் செலுத்தியோர்",
+        kpiPending: "நிலுவை",
+        kpiPresentBadge: "குறிக்கப்பட்டது",
+        kpiAbsentBadge: "ஸ்கேன் செய்யவில்லை",
+        kpiPaidBadge: "முடிந்தது",
+        kpiPendingBadge: "WA நினைவூட்டல்",
+        chartTitle: "சமீபத்திய வருகை",
+        chartSubtitle: "கடந்த 4 வகுப்பு நாட்கள்",
+        monthBadge: "டிசம்பர் 2026",
+        remEyebrow: "தானியங்கி கட்டண நினைவூட்டல்",
+        remTitle: "முதல் வார WhatsApp அட்டவணை",
+        remDesc: "மாதத்தின் முதல் வாரத்தில் நிலுவையில் உள்ள பெற்றோர்களுக்கு நினைவூட்டல் அனுப்பவும்.",
+        remSlot1: "வார ஆரம்பம் (நாள் 2)",
+        remSlot2: "நடு வாரம் (நாள் 4)",
+        remSlot3: "வார இறுதி (நாள் 7)",
+        bulkRemind: "அனைவருக்கும் நினைவூட்டு",
+        tableTitle: "மாணவர் பட்டியல் மற்றும் கட்டண நிலை",
+        tableSubtitle: "வருகை, QR அட்டைகள் மற்றும் WhatsApp செய்திகள்",
+        searchPlaceholder: "பெயர் அல்லது எண் தேடுக...",
+        filterAll: "அனைத்தும்",
+        filterPaid: "செலுத்தப்பட்டது",
+        filterPending: "நிலுவை",
+        thId: "எண்",
+        thName: "மாணவர் பெயர்",
+        thGrade: "தரம்",
+        thAtt: "மாத வருகை",
+        thToday: "இன்று",
+        thFee: "கட்டண நிலை",
+        thActions: "செயல்கள்",
+        present: "வந்தார்",
+        absent: "வரவில்லை",
+        paid: "செலுத்தப்பட்டது",
+        pending: "நிலுவை",
+        days: "நாட்கள்",
+        btnQR: "QR",
+        btnMarkPaid: "செலுத்தியது",
+        btnRemind: "நினைவூட்டு",
+        scanTitle: "QR குறியீடு வருகை ஸ்கேனர்",
+        scanSubtitle: "மாணவரின் QR அட்டையை கேமராவில் காட்டவும்",
+        btnStartCam: "கேமராவைத் தொடங்கு",
+        camNote: "அல்லது விரைவு டெமோ பொத்தான்களைப் பயன்படுத்தவும் →",
+        simTitle: "விரைவு டெமோ QR ஸ்கேன்",
+        simSubtitle: "உடனடி வருகை பதிவுக்காக ஒரு மாணவரைத் தேர்ந்தெடுக்கவும்:",
+        waPrevTitle: "வருகை குறிக்கப்பட்டது!",
+        waPrevSub: "WhatsApp மூலம் பெற்றோருக்கு தெரிவிக்கத் தயார்",
+        btnSendWA: "WhatsApp செய்தி அனுப்பு",
+        cardsTitle: "அச்சிடக்கூடிய QR அடையாள அட்டைகள்",
+        cardsSubtitle: "வகுப்பில் ஸ்கேன் செய்ய இந்த அட்டைகளை அச்சிடவும்",
+        btnPrint: "அனைத்தையும் அச்சிடு",
+        parentBar: "பெற்றோர் பக்க முன்னோட்டம்:",
+        ppBadge: "பெற்றோர் பக்கம் • ClassPulse",
+        ppDaysLabel: "வந்த நாட்கள்",
+        ppFeeAmtLabel: "மாதக் கட்டணம்",
+        ppHistoryTitle: "சமீபத்திய வருகை பதிவுகள்",
+        ppContactBtn: "ஆசிரியரை WhatsApp இல் தொடர்புகொள்ள",
+        ppPaidTitle: "கட்டணம் செலுத்தப்பட்டது — நன்றி!",
+        ppPaidSub: "இந்த மாதக் கட்டணத்தைச் செலுத்தியதற்கு மிக்க நன்றி.",
+        ppPendingTitle: "மாதக் கட்டணம் நிலுவையில் உள்ளது",
+        ppPendingSub: "தயவுசெய்து விரைவில் வகுப்புக் கட்டணத்தைச் செலுத்தவும்.",
+        modalAddTitle: "புதிய மாணவரை சேர்",
+        lblName: "மாணவர் பெயர்",
+        lblGrade: "தரம் / வகுப்பு",
+        lblFee: "மாதக் கட்டணம் (ரூ.)",
+        lblPhone: "பெற்றோர் WhatsApp எண் (+94)",
+        btnSaveStudent: "சேமி",
+        toastAdded: "மாணவர் வெற்றிகரமாக சேர்க்கப்பட்டார்!",
+        toastMarkedPresent: "வருகை குறிக்கப்பட்டது!",
+        toastFeePaid: "கட்டணம் செலுத்தப்பட்டதாக குறிக்கப்பட்டது!",
+        waMsgAttend: (name, id, time) =>
+          `வணக்கம் பெற்றோரே! 👋\n\nஉங்கள் பிள்ளை *${name}* (${id}) இன்று *${time}* மணிக்கு வகுப்பிற்குப் பாதுகாப்பாக வந்துவிட்டார்.\n\n— ClassPulse`,
+        waMsgReminder: (name, fee, link) =>
+          `அன்புள்ள பெற்றோரே, 🙏\n\n*டிசம்பர் 2026* மாதத்திற்கான *${name}* இன் வகுப்புக் கட்டணம் (*ரூ. ${fee}*) நிலுவையில் உள்ளது என்பதை அன்புடன் நினைவூட்டுகிறோம்.\n\nவருகை மற்றும் கட்டண விபரம்:\n${link}\n\nநன்றி! — ClassPulse`,
+        waMsgThankYou: (name, fee, link) =>
+          `மிக்க நன்றி! 🙏❤️\n\n*டிசம்பர் 2026* மாதத்திற்கான *${name}* இன் வகுப்புக் கட்டணம் (*ரூ. ${fee}*) பெறப்பட்டது.\n\nவருகை மற்றும் ரசீது:\n${link}\n\n— ClassPulse`,
+      },
     };
 
-    let currentLang = 'en';
+    // Global State
+    let currentLang = localStorage.getItem(LANG_KEY) || "en";
+    let currentTab = "dashboard";
     let students = [];
-    let attendance = [];
-    let qrScanner = null;
+    let html5QrCode = null;
 
-    function setLang(lang) {
-      currentLang = lang;
-      ['en', 'si', 'ta'].forEach(l => {
-        const b = document.getElementById('btn-' + l);
-        b.className = l === lang
-          ? 'px-3 py-1 rounded-lg text-sm font-semibold bg-white text-blue-700'
-          : 'px-3 py-1 rounded-lg text-sm font-semibold text-white';
+    // Load Data from LocalStorage
+    function loadStudents() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          students = JSON.parse(saved);
+        } catch {
+          students = [...DEFAULT_STUDENTS];
+        }
+      } else {
+        students = [...DEFAULT_STUDENTS];
+        saveStudents();
+      }
+    }
+
+    function saveStudents() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
+      if (GOOGLE_SHEET_API_URL && GOOGLE_SHEET_API_URL.startsWith("http")) {
+        // Optional sync hook when the user adds a Google Sheet Web App URL
+        fetch(GOOGLE_SHEET_API_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "sync", students }),
+        }).catch(() => {});
+      }
+    }
+
+    async function postSheetAction(payload) {
+      if (!GOOGLE_SHEET_API_URL || !GOOGLE_SHEET_API_URL.startsWith("http")) return;
+      try {
+        await fetch(GOOGLE_SHEET_API_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } catch {
+        // Keep localStorage state intact if offline
+      }
+    }
+
+    function normalizeSheetStudents(rows) {
+      const todayKey = new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit" });
+      return rows.map((r, idx) => {
+        const history = Array.isArray(r.history)
+          ? r.history
+          : String(r.History || "")
+              .split(",")
+              .map((s) => s.trim())
+              .filter(Boolean);
+        return {
+          id: String(r.StudentID || r.id || `CP-${String(idx + 1).padStart(3, "0")}`),
+          name: String(r.Name || r.name || "Student"),
+          grade: String(r.Grade || r.grade || "Grade 10"),
+          parentPhone: String(r.ParentWhatsApp || r.parentPhone || "+94770000000"),
+          monthlyFee: Number(r.MonthlyFee || r.monthlyFee || 2500),
+          monthAttendance: Number(r.MonthAttendance ?? r.monthAttendance ?? history.length),
+          presentToday: Boolean(r.presentToday ?? history.includes(todayKey)),
+          feeStatus: String(r.FeeStatus || r.feeStatus || "pending").toLowerCase() === "paid" ? "paid" : "pending",
+          history,
+        };
       });
-      const t = I18N[lang];
-      document.getElementById('subtitle').textContent = t.subtitle;
-      document.getElementById('nav-dashboard').textContent = t.dashboard;
-      document.getElementById('nav-scanner').textContent = t.scanner;
-      document.getElementById('nav-cards').textContent = t.cards;
-      document.getElementById('nav-parent').textContent = t.parent;
-      document.getElementById('kpi-present-lbl').textContent = t.present;
-      document.getElementById('kpi-absent-lbl').textContent = t.absent;
-      document.getElementById('kpi-paid-lbl').textContent = t.paid;
-      document.getElementById('kpi-pending-lbl').textContent = t.pending;
-      document.getElementById('tbl-title').textContent = t.tblTitle;
-      document.getElementById('btn-refresh').textContent = t.refresh;
-      document.getElementById('btn-add').textContent = t.add;
-      document.getElementById('scan-title').textContent = t.scanTitle;
+    }
+
+    async function syncFromGoogleSheet() {
+      if (!GOOGLE_SHEET_API_URL || !GOOGLE_SHEET_API_URL.startsWith("http")) return;
+      try {
+        const res = await fetch(`${GOOGLE_SHEET_API_URL}?action=getDashboard`);
+        const data = await res.json();
+        if (data && data.status === "ok" && Array.isArray(data.students) && data.students.length > 0) {
+          students = normalizeSheetStudents(data.students);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
+          renderAll();
+        }
+      } catch {
+        // Fallback to localStorage demo data
+      }
+    }
+
+    function updateSyncBannerUI() {
+      const isConnected = Boolean(GOOGLE_SHEET_API_URL && GOOGLE_SHEET_API_URL.startsWith("http"));
+      const banner = document.getElementById("sync-banner");
+      const titleEl = document.getElementById("sync-title");
+      const descEl = document.getElementById("sync-desc");
+      if (!banner || !titleEl || !descEl) return;
+      if (isConnected) {
+        banner.className = "bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm no-print";
+        titleEl.textContent = "Google Sheets Live Sync Active";
+        descEl.textContent = " — Attendance, payments, and new students sync with your Apps Script backend.";
+        titleEl.parentElement.parentElement.className = "flex items-center gap-2.5 text-emerald-900";
+      }
+    }
+
+    // Utility: Clean phone for wa.me links
+    function cleanPhone(phone) {
+      return phone.replace(/[^\d]/g, "");
+    }
+
+    function getParentLink(studentId) {
+      const base = window.location.href.split("#")[0];
+      return `${base}#parent-${studentId}`;
+    }
+
+    function showToast(msg, icon = "✅") {
+      const toast = document.getElementById("toast");
+      document.getElementById("toast-msg").textContent = msg;
+      document.getElementById("toast-icon").textContent = icon;
+      toast.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 3200);
+    }
+
+    // Language Switcher
+    function setLanguage(lang) {
+      currentLang = lang;
+      localStorage.setItem(LANG_KEY, lang);
+      document.querySelectorAll(".lang-btn").forEach((btn) => {
+        btn.classList.remove("bg-white", "text-indigo-700", "shadow-sm");
+        btn.classList.add("text-white/90", "hover:bg-white/10");
+      });
+      const activeBtn = document.getElementById(`lang-${lang}`);
+      if (activeBtn) {
+        activeBtn.classList.add("bg-white", "text-indigo-700", "shadow-sm");
+        activeBtn.classList.remove("text-white/90", "hover:bg-white/10");
+      }
+      applyTranslations();
+      renderAll();
+    }
+
+    function applyTranslations() {
+      const t = I18N[currentLang];
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      };
+
+      setText("hdr-subtitle", t.subtitle);
+      setText("btn-add-student-top", t.addStudent);
+      setText("btn-add-student-mob", t.addShort);
+      setText("sync-title", t.syncTitle);
+      setText("sync-desc", t.syncDesc);
+
+      setText("kpi-present-label", t.kpiPresent);
+      setText("kpi-absent-label", t.kpiAbsent);
+      setText("kpi-paid-label", t.kpiPaid);
+      setText("kpi-pending-label", t.kpiPending);
+      setText("kpi-present-badge", t.kpiPresentBadge);
+      setText("kpi-absent-badge", t.kpiAbsentBadge);
+      setText("kpi-paid-badge", t.kpiPaidBadge);
+      setText("kpi-pending-badge", t.kpiPendingBadge);
+
+      setText("chart-title", t.chartTitle);
+      setText("chart-subtitle", t.chartSubtitle);
+      setText("chart-month-badge", t.monthBadge);
+
+      setText("rem-card-eyebrow", t.remEyebrow);
+      setText("rem-card-title", t.remTitle);
+      setText("rem-card-desc", t.remDesc);
+      setText("rem-slot-1", t.remSlot1);
+      setText("rem-slot-2", t.remSlot2);
+      setText("rem-slot-3", t.remSlot3);
+      setText("btn-bulk-remind", t.bulkRemind);
+
+      setText("table-title", t.tableTitle);
+      setText("table-subtitle", t.tableSubtitle);
+      document.getElementById("search-input").placeholder = t.searchPlaceholder;
+      setText("opt-filter-all", t.filterAll);
+      setText("opt-filter-paid", t.filterPaid);
+      setText("opt-filter-pending", t.filterPending);
+
+      setText("th-id", t.thId);
+      setText("th-name", t.thName);
+      setText("th-grade", t.thGrade);
+      setText("th-att", t.thAtt);
+      setText("th-today", t.thToday);
+      setText("th-fee", t.thFee);
+      setText("th-actions", t.thActions);
+
+      setText("scan-title", t.scanTitle);
+      setText("scan-subtitle", t.scanSubtitle);
+      setText("btn-start-cam", t.btnStartCam);
+      setText("cam-note", t.camNote);
+      setText("sim-title-text", t.simTitle);
+      setText("sim-subtitle", t.simSubtitle);
+      setText("wa-prev-title", t.waPrevTitle);
+      setText("wa-prev-sub", t.waPrevSub);
+      setText("btn-send-wa-now", t.btnSendWA);
+
+      setText("cards-title", t.cardsTitle);
+      setText("cards-subtitle", t.cardsSubtitle);
+      setText("btn-print-cards", t.btnPrint);
+
+      setText("parent-preview-bar", t.parentBar);
+      setText("pp-badge", t.ppBadge);
+      setText("pp-days-label", t.ppDaysLabel);
+      setText("pp-month-label", t.monthBadge);
+      setText("pp-fee-amt-label", t.ppFeeAmtLabel);
+      setText("pp-history-title", t.ppHistoryTitle);
+      setText("pp-contact-btn", t.ppContactBtn);
+
+      setText("modal-add-title", t.modalAddTitle);
+      setText("lbl-name", t.lblName);
+      setText("lbl-grade", t.lblGrade);
+      setText("lbl-fee", t.lblFee);
+      setText("lbl-phone", t.lblPhone);
+      setText("btn-save-student", t.btnSaveStudent);
+
+      // Nav tabs icons + labels
+      const tabIcons = {
+        dashboard: "📊",
+        scanner: "📷",
+        cards: "🪪",
+        parent: "👨‍👩‍👧",
+      };
+      document.querySelectorAll(".nav-tab-desktop").forEach((btn) => {
+        const tab = btn.dataset.tab;
+        btn.innerHTML = `<span>${tabIcons[tab]}</span><span>${t.tabs[tab]}</span>`;
+        if (tab === currentTab) {
+          btn.className = "nav-tab-desktop px-4 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-2 bg-white text-indigo-700 shadow-sm";
+        } else {
+          btn.className = "nav-tab-desktop px-4 py-2 rounded-xl text-sm font-semibold transition-all flex items-center gap-2 text-indigo-100 hover:bg-white/10";
+        }
+      });
+      document.querySelectorAll(".nav-tab-mobile").forEach((btn) => {
+        const tab = btn.dataset.tab;
+        btn.innerHTML = `<span class="text-lg leading-none">${tabIcons[tab]}</span><span>${t.tabs[tab]}</span>`;
+        if (tab === currentTab) {
+          btn.className = "nav-tab-mobile flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-bold transition-all text-indigo-700 bg-indigo-50";
+        } else {
+          btn.className = "nav-tab-mobile flex flex-col items-center gap-1 px-3 py-1 rounded-xl text-[11px] font-semibold transition-all text-slate-500";
+        }
+      });
     }
 
     function switchTab(tab) {
-      ['dashboard', 'scanner', 'cards', 'parent'].forEach(t => {
-        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      currentTab = tab;
+      ["dashboard", "scanner", "cards", "parent"].forEach((view) => {
+        document.getElementById(`view-${view}`).classList.toggle("hidden", view !== tab);
       });
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        const active = btn.dataset.tab === tab;
-        btn.className = active
-          ? 'tab-btn px-4 py-2 rounded-xl bg-blue-600 text-white font-medium'
-          : 'tab-btn px-4 py-2 rounded-xl bg-white text-slate-700 border font-medium';
-      });
-      if (tab === 'scanner') startScanner();
-      else stopScanner();
-      if (tab === 'cards') renderQRCards();
+      if (tab !== "scanner") stopCameraScanner();
+      applyTranslations();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    async function loadData() {
-      if (!GOOGLE_SHEET_API_URL.startsWith('http')) return;
-      const res = await fetch(`${GOOGLE_SHEET_API_URL}?action=getDashboard`);
-      const data = await res.json();
-      if (data.status === 'ok') {
-        students = data.students || [];
-        attendance = data.attendance || [];
-        renderDashboard();
-      }
-    }
-
+    // Render Dashboard (KPIs, Bars, Table)
     function renderDashboard() {
-      const today = new Date().toISOString().slice(0, 10);
-      const presentIds = new Set(attendance.filter(a => String(a.Date) === today).map(a => String(a.StudentID)));
-      const presentCount = presentIds.size;
-      const absentCount = Math.max(0, students.length - presentCount);
-      const paidCount = students.filter(s => String(s.FeeStatus).toLowerCase() === 'paid').length;
-      const pendingCount = students.length - paidCount;
+      const t = I18N[currentLang];
+      const total = students.length;
+      const presentCount = students.filter((s) => s.presentToday).length;
+      const absentCount = total - presentCount;
+      const paidStudents = students.filter((s) => s.feeStatus === "paid");
+      const pendingStudents = students.filter((s) => s.feeStatus === "pending");
 
-      document.getElementById('kpi-present').textContent = presentCount;
-      document.getElementById('kpi-absent').textContent = absentCount;
-      document.getElementById('kpi-paid').textContent = paidCount;
-      document.getElementById('kpi-pending').textContent = pendingCount;
+      const paidAmt = paidStudents.reduce((acc, s) => acc + Number(s.monthlyFee), 0);
+      const pendingAmt = pendingStudents.reduce((acc, s) => acc + Number(s.monthlyFee), 0);
 
-      const tbody = document.getElementById('students-tbody');
-      tbody.innerHTML = students.map(s => {
-        const isPaid = String(s.FeeStatus).toLowerCase() === 'paid';
-        const portalUrl = `${location.origin}${location.pathname}?parent=${encodeURIComponent(s.StudentID)}`;
-        const waMsg = isPaid
-          ? `Thank you for paying ${s.Name}'s tuition fee. Check attendance & status: ${portalUrl}`
-          : `Reminder: ${s.Name}'s monthly tuition fee (${s.MonthlyFee}) is pending. Check status: ${portalUrl}`;
-        const waLink = `https://wa.me/${String(s.ParentWhatsApp || '').replace(/\D/g, '')}?text=${encodeURIComponent(waMsg)}`;
-        return `
-          <tr>
-            <td class="p-3 font-mono">${s.StudentID}</td>
-            <td class="p-3 font-semibold">${s.Name}</td>
-            <td class="p-3">${s.Grade}</td>
-            <td class="p-3"><span class="px-2 py-1 rounded-full text-xs font-semibold ${isPaid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${s.FeeStatus}</span></td>
-            <td class="p-3 flex flex-wrap gap-2">
-              <button onclick="markAttendance('${s.StudentID}','${s.Name}','${s.ParentWhatsApp}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs">Present</button>
-              <button onclick="markPayment('${s.StudentID}','${s.Name}',${s.MonthlyFee || 0},'${s.ParentWhatsApp}')" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-xs">Mark Paid</button>
-              <a href="${waLink}" target="_blank" class="px-2.5 py-1 rounded-lg bg-green-500 text-white text-xs">WhatsApp</a>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
+      document.getElementById("kpi-present-val").textContent = presentCount;
+      document.getElementById("kpi-absent-val").textContent = absentCount;
+      document.getElementById("kpi-total-sub-1").textContent = `/ ${total}`;
+      document.getElementById("kpi-total-sub-2").textContent = `/ ${total}`;
+      document.getElementById("kpi-paid-val").textContent = paidStudents.length;
+      document.getElementById("kpi-pending-val").textContent = pendingStudents.length;
+      document.getElementById("kpi-paid-amt").textContent = `Rs. ${paidAmt.toLocaleString()}`;
+      document.getElementById("kpi-pending-amt").textContent = `Rs. ${pendingAmt.toLocaleString()}`;
 
-    async function postAction(payload) {
-      await fetch(GOOGLE_SHEET_API_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+      // Attendance Bars (Last 4 Class Days)
+      const dayStats = [
+        { label: "Dec 05", count: Math.min(total, 5), color: "from-indigo-500 to-purple-500" },
+        { label: "Dec 12", count: Math.max(1, total - 1), color: "from-purple-500 to-pink-500" },
+        { label: "Dec 19", count: Math.max(1, total - 2), color: "from-teal-500 to-emerald-500" },
+        { label: "Dec 26", count: presentCount, color: "from-emerald-500 to-teal-400" },
+      ];
+      document.getElementById("attendance-bars").innerHTML = dayStats
+        .map((d) => {
+          const pct = total > 0 ? Math.round((d.count / total) * 100) : 0;
+          return `
+            <div class="flex flex-col items-center h-full justify-end">
+              <span class="text-xs font-extrabold text-slate-700 mb-1.5">${d.count}/${total}</span>
+              <div class="w-full max-w-[64px] bg-slate-100 rounded-2xl h-32 flex items-end overflow-hidden p-1">
+                <div class="w-full rounded-xl bg-gradient-to-t ${d.color} transition-all duration-500" style="height: ${Math.max(10, pct)}%"></div>
+              </div>
+              <span class="text-[11px] font-bold text-slate-500 mt-2">${d.label}</span>
+            </div>
+          `;
+        })
+        .join("");
+
+      // Filter & Render Student Table
+      const q = document.getElementById("search-input").value.trim().toLowerCase();
+      const feeFilter = document.getElementById("fee-filter").value;
+      const filtered = students.filter((s) => {
+        const matchQ = s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q);
+        const matchF = feeFilter === "all" || s.feeStatus === feeFilter;
+        return matchQ && matchF;
       });
-      setTimeout(loadData, 800);
+
+      const tbody = document.getElementById("student-table-body");
+      tbody.innerHTML = filtered
+        .map((s) => {
+          const todayBadge = s.presentToday
+            ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">● ${t.present}</span>`
+            : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700">● ${t.absent}</span>`;
+
+          const feeBadge =
+            s.feeStatus === "paid"
+              ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">✓ ${t.paid}</span>`
+              : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">⏳ ${t.pending}</span>`;
+
+          const remLink = `https://wa.me/${cleanPhone(s.parentPhone)}?text=${encodeURIComponent(
+            t.waMsgReminder(s.name, s.monthlyFee, getParentLink(s.id))
+          )}`;
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition-colors">
+              <td class="px-5 py-3.5 font-extrabold text-indigo-600">${s.id}</td>
+              <td class="px-5 py-3.5">
+                <div class="font-bold text-slate-800">${s.name}</div>
+                <div class="text-xs text-slate-400">${s.parentPhone}</div>
+              </td>
+              <td class="px-5 py-3.5 text-slate-600 font-medium">${s.grade}</td>
+              <td class="px-5 py-3.5">
+                <span class="font-bold text-slate-800">${s.monthAttendance}</span> <span class="text-xs text-slate-400">${t.days}</span>
+              </td>
+              <td class="px-5 py-3.5">${todayBadge}</td>
+              <td class="px-5 py-3.5">
+                ${feeBadge}
+                <div class="text-[11px] text-slate-400 mt-0.5 font-semibold">Rs. ${Number(s.monthlyFee).toLocaleString()}</div>
+              </td>
+              <td class="px-5 py-3.5">
+                <div class="flex items-center justify-end gap-1.5">
+                  <button onclick="openParentFor('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all" title="Parent View">🔗</button>
+                  <button onclick="switchTab('cards')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition-all">${t.btnQR}</button>
+                  ${
+                    s.feeStatus === "pending"
+                      ? `<button onclick="markFeePaid('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-all">${t.btnMarkPaid}</button>
+                         <a href="${remLink}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition-all">${t.btnRemind}</a>`
+                      : `<button onclick="toggleFeePending('${s.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-xs font-bold transition-all">↺</button>`
+                  }
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("");
     }
 
-    async function markAttendance(studentId, studentName, parentWa) {
-      await postAction({ action: 'markAttendance', studentId, studentName });
-      const msg = `${studentName} has arrived at class today.`;
-      if (parentWa) window.open(`https://wa.me/${String(parentWa).replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
-    }
-
-    async function markPayment(studentId, studentName, amount, parentWa) {
-      await postAction({ action: 'markPayment', studentId, studentName, amount });
-      const portalUrl = `${location.origin}${location.pathname}?parent=${encodeURIComponent(studentId)}`;
-      const msg = `Thank you! Tuition fee received for ${studentName}. View attendance & status: ${portalUrl}`;
-      if (parentWa) window.open(`https://wa.me/${String(parentWa).replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
-    }
-
-    function openAddModal() { document.getElementById('add-modal').classList.replace('hidden', 'flex'); }
-    function closeAddModal() { document.getElementById('add-modal').classList.replace('flex', 'hidden'); }
-
-    async function submitStudent() {
-      await postAction({
-        action: 'addStudent',
-        studentId: document.getElementById('m-id').value.trim(),
-        name: document.getElementById('m-name').value.trim(),
-        grade: document.getElementById('m-grade').value.trim(),
-        parentName: document.getElementById('m-pname').value.trim(),
-        parentWhatsApp: document.getElementById('m-wa').value.trim(),
-        monthlyFee: document.getElementById('m-fee').value.trim()
+    // Mark Fee Paid & Open WhatsApp Thank You
+    function markFeePaid(id) {
+      const s = students.find((x) => x.id === id);
+      if (!s) return;
+      s.feeStatus = "paid";
+      saveStudents();
+      postSheetAction({
+        action: "markPayment",
+        studentId: s.id,
+        studentName: s.name,
+        amount: s.monthlyFee,
       });
-      closeAddModal();
+      renderAll();
+      const t = I18N[currentLang];
+      showToast(t.toastFeePaid, "💳");
+      const url = `https://wa.me/${cleanPhone(s.parentPhone)}?text=${encodeURIComponent(
+        t.waMsgThankYou(s.name, s.monthlyFee, getParentLink(s.id))
+      )}`;
+      window.open(url, "_blank");
     }
 
-    function startScanner() {
-      if (qrScanner) return;
-      qrScanner = new Html5Qrcode('qr-reader');
-      qrScanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: 220 },
-        (decodedText) => {
-          const stu = students.find(s => String(s.StudentID) === String(decodedText).trim());
-          const box = document.getElementById('scan-result');
-          box.classList.remove('hidden');
-          if (stu) {
-            box.textContent = `Marked present: ${stu.Name} (${stu.StudentID})`;
-            markAttendance(stu.StudentID, stu.Name, stu.ParentWhatsApp);
-          } else {
-            box.textContent = `Unknown QR: ${decodedText}`;
-          }
-        }
-      ).catch(() => {});
+    function toggleFeePending(id) {
+      const s = students.find((x) => x.id === id);
+      if (!s) return;
+      s.feeStatus = "pending";
+      saveStudents();
+      renderAll();
     }
 
-    function stopScanner() {
-      if (!qrScanner) return;
-      qrScanner.stop().then(() => { qrScanner.clear(); qrScanner = null; }).catch(() => {});
-    }
-
-    function renderQRCards() {
-      const grid = document.getElementById('qr-cards-grid');
-      grid.innerHTML = '';
-      students.forEach(s => {
-        const card = document.createElement('div');
-        card.className = 'border rounded-xl p-4 flex flex-col items-center gap-2';
-        const qrDiv = document.createElement('div');
-        card.innerHTML = `<div class="font-bold">${s.Name}</div><div class="text-xs text-slate-500">${s.StudentID} • ${s.Grade}</div>`;
-        card.appendChild(qrDiv);
-        grid.appendChild(card);
-        new QRCode(qrDiv, { text: String(s.StudentID), width: 120, height: 120 });
-      });
-    }
-
-    async function loadParentPortal(presetId) {
-      const id = (presetId || document.getElementById('parent-id-input').value).trim();
-      if (!id || !GOOGLE_SHEET_API_URL.startsWith('http')) return;
-      const res = await fetch(`${GOOGLE_SHEET_API_URL}?action=getParentView&id=${encodeURIComponent(id)}`);
-      const data = await res.json();
-      const out = document.getElementById('parent-output');
-      out.classList.remove('hidden');
-      if (data.status !== 'ok') {
-        out.textContent = 'Student not found.';
+    function sendBulkFeeReminder() {
+      const pending = students.filter((s) => s.feeStatus === "pending");
+      if (pending.length === 0) {
+        showToast("All students have paid! 🎉", "🎉");
         return;
       }
-      const thisMonth = new Date().toISOString().slice(0, 7);
-      const daysThisMonth = (data.history || []).filter(h => String(h.Date).startsWith(thisMonth)).length;
-      out.innerHTML = `
-        <div class="font-bold text-lg">${data.student.Name} (${data.student.StudentID})</div>
-        <div class="mt-2">Days attended this month: <strong>${daysThisMonth}</strong></div>
-        <div>Fee status: <strong>${data.student.FeeStatus}</strong></div>
-      `;
+      const first = pending[0];
+      const t = I18N[currentLang];
+      const url = `https://wa.me/${cleanPhone(first.parentPhone)}?text=${encodeURIComponent(
+        t.waMsgReminder(first.name, first.monthlyFee, getParentLink(first.id))
+      )}`;
+      showToast(`Opening reminder for ${first.name} (${pending.length} pending)`, "📲");
+      window.open(url, "_blank");
     }
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    // Scanner View
+    function renderScannerButtons() {
+      const t = I18N[currentLang];
+      document.getElementById("sim-buttons-grid").innerHTML = students
+        .map(
+          (s) => `
+          <button onclick="processQRScan('${s.id}')" class="flex items-center justify-between p-3 rounded-xl border ${
+            s.presentToday
+              ? "bg-emerald-50/60 border-emerald-200 text-emerald-900"
+              : "bg-slate-50 hover:bg-indigo-50 border-slate-200 hover:border-indigo-300 text-slate-800"
+          } transition-all text-left">
+            <div>
+              <div class="text-xs font-extrabold text-indigo-600">${s.id}</div>
+              <div class="text-sm font-bold leading-tight">${s.name}</div>
+            </div>
+            <span class="text-xs font-bold px-2 py-1 rounded-lg ${
+              s.presentToday ? "bg-emerald-200/70 text-emerald-800" : "bg-indigo-600 text-white"
+            }">${s.presentToday ? "✓ " + t.present : "Scan"}</span>
+          </button>
+        `
+        )
+        .join("");
     }
 
-    const params = new URLSearchParams(location.search);
-    if (params.get('parent')) {
-      switchTab('parent');
-      document.getElementById('parent-id-input').value = params.get('parent');
-      loadData().then(() => loadParentPortal(params.get('parent')));
-    } else {
-      loadData();
+    function processQRScan(scannedId) {
+      const s = students.find((x) => x.id === scannedId.trim());
+      if (!s) {
+        showToast(`ID not found: ${scannedId}`, "⚠️");
+        return;
+      }
+      if (!s.presentToday) {
+        s.presentToday = true;
+        s.monthAttendance += 1;
+        if (!s.history.includes("Dec 26")) s.history.push("Dec 26");
+        saveStudents();
+        postSheetAction({
+          action: "markAttendance",
+          studentId: s.id,
+          studentName: s.name,
+        });
+      }
+      const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const t = I18N[currentLang];
+      const msg = t.waMsgAttend(s.name, s.id, timeStr);
+
+      document.getElementById("wa-prev-card").classList.remove("hidden");
+      document.getElementById("wa-prev-time").textContent = timeStr;
+      document.getElementById("wa-prev-msg").textContent = msg;
+      document.getElementById("wa-prev-link").href = `https://wa.me/${cleanPhone(
+        s.parentPhone
+      )}?text=${encodeURIComponent(msg)}`;
+
+      showToast(`${s.name} ${t.toastMarkedPresent}`, "✅");
+      renderAll();
     }
+
+    function startCameraScanner() {
+      const placeholder = document.getElementById("camera-placeholder");
+      const stopBtn = document.getElementById("btn-stop-cam");
+      placeholder.classList.add("hidden");
+      stopBtn.classList.remove("hidden");
+      html5QrCode = new Html5Qrcode("qr-reader");
+      html5QrCode
+        .start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            processQRScan(decodedText);
+          },
+          () => {}
+        )
+        .catch(() => {
+          showToast("Camera permission denied or unavailable. Use Demo Scan!", "⚠️");
+          placeholder.classList.remove("hidden");
+          stopBtn.classList.add("hidden");
+        });
+    }
+
+    function stopCameraScanner() {
+      if (html5QrCode) {
+        html5QrCode
+          .stop()
+          .then(() => {
+            html5QrCode = null;
+          })
+          .catch(() => {});
+      }
+      document.getElementById("camera-placeholder").classList.remove("hidden");
+      document.getElementById("btn-stop-cam").classList.add("hidden");
+    }
+
+    // Printable QR Cards View
+    function renderQRCards() {
+      const grid = document.getElementById("qr-cards-grid");
+      grid.innerHTML = "";
+      students.forEach((s) => {
+        const card = document.createElement("div");
+        card.className = "qr-id-card bg-white rounded-3xl overflow-hidden card-shadow border border-slate-100 flex flex-col";
+        card.innerHTML = `
+          <div class="gradient-header px-5 py-3 text-white flex items-center justify-between">
+            <span class="font-extrabold tracking-tight text-sm">ClassPulse ID</span>
+            <span class="text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full">${s.id}</span>
+          </div>
+          <div class="p-5 flex flex-col items-center text-center">
+            <div id="qr-box-${s.id}" class="p-3 bg-white rounded-2xl border-2 border-indigo-100 shadow-sm mb-3"></div>
+            <h3 class="text-lg font-extrabold text-slate-800">${s.name}</h3>
+            <p class="text-xs font-semibold text-indigo-600">${s.grade}</p>
+            <p class="text-[11px] text-slate-400 mt-1">Parent: ${s.parentPhone}</p>
+          </div>
+        `;
+        grid.appendChild(card);
+
+        new QRCode(document.getElementById(`qr-box-${s.id}`), {
+          text: s.id,
+          width: 128,
+          height: 128,
+          colorDark: "#1e1b4b",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.H,
+        });
+      });
+    }
+
+    // Parent Portal View
+    function populateParentSelect() {
+      const sel = document.getElementById("parent-student-select");
+      const currentVal = sel.value;
+      sel.innerHTML = students
+        .map((s) => `<option value="${s.id}">${s.id} — ${s.name}</option>`)
+        .join("");
+      if (currentVal && students.some((s) => s.id === currentVal)) {
+        sel.value = currentVal;
+      }
+    }
+
+    function openParentFor(id) {
+      populateParentSelect();
+      document.getElementById("parent-student-select").value = id;
+      switchTab("parent");
+    }
+
+    function renderParentPortal() {
+      populateParentSelect();
+      const id = document.getElementById("parent-student-select").value || students[0]?.id;
+      const s = students.find((x) => x.id === id);
+      if (!s) return;
+      const t = I18N[currentLang];
+
+      document.getElementById("pp-student-name").textContent = s.name;
+      document.getElementById("pp-student-meta").textContent = `${s.id} • ${s.grade}`;
+      document.getElementById("pp-days-val").textContent = s.monthAttendance;
+      document.getElementById("pp-fee-amt-val").textContent = `Rs. ${Number(s.monthlyFee).toLocaleString()}`;
+
+      const banner = document.getElementById("pp-fee-banner");
+      const mini = document.getElementById("pp-fee-status-mini");
+      if (s.feeStatus === "paid") {
+        banner.className = "rounded-2xl p-4 flex items-center gap-3.5 border-2 bg-emerald-50 border-emerald-200 text-emerald-900";
+        banner.innerHTML = `
+          <span class="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center text-lg shrink-0">✓</span>
+          <div>
+            <div class="font-extrabold text-sm">${t.ppPaidTitle}</div>
+            <div class="text-xs text-emerald-700 mt-0.5">${t.ppPaidSub}</div>
+          </div>
+        `;
+        mini.textContent = t.paid;
+        mini.className = "text-[11px] font-bold mt-1 text-emerald-600";
+      } else {
+        banner.className = "rounded-2xl p-4 flex items-center gap-3.5 border-2 bg-amber-50 border-amber-200 text-amber-900";
+        banner.innerHTML = `
+          <span class="w-10 h-10 rounded-full bg-amber-500 text-white flex items-center justify-center text-lg shrink-0">⏳</span>
+          <div>
+            <div class="font-extrabold text-sm">${t.ppPendingTitle}</div>
+            <div class="text-xs text-amber-800 mt-0.5">${t.ppPendingSub}</div>
+          </div>
+        `;
+        mini.textContent = t.pending;
+        mini.className = "text-[11px] font-bold mt-1 text-amber-600";
+      }
+
+      document.getElementById("pp-history-list").innerHTML = s.history
+        .map(
+          (date) => `
+          <div class="bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2.5 flex items-center justify-between text-xs font-bold text-emerald-800">
+            <span>${date}</span>
+            <span class="bg-emerald-500 text-white px-2 py-0.5 rounded-full text-[10px]">✓ ${t.present}</span>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    // Add Student Modal
+    function openAddStudentModal() {
+      const m = document.getElementById("add-modal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+    }
+
+    function closeAddStudentModal() {
+      const m = document.getElementById("add-modal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    }
+
+    function handleAddStudent(e) {
+      e.preventDefault();
+      const name = document.getElementById("inp-name").value.trim();
+      const grade = document.getElementById("inp-grade").value.trim();
+      const monthlyFee = Number(document.getElementById("inp-fee").value) || 2500;
+      const parentPhone = document.getElementById("inp-phone").value.trim();
+      const nextNum = String(students.length + 1).padStart(3, "0");
+
+      students.push({
+        id: `CP-${nextNum}`,
+        name,
+        grade,
+        parentPhone,
+        monthlyFee,
+        monthAttendance: 0,
+        presentToday: false,
+        feeStatus: "pending",
+        history: [],
+      });
+      saveStudents();
+      postSheetAction({
+        action: "addStudent",
+        studentId: `CP-${nextNum}`,
+        name,
+        grade,
+        parentName: "",
+        parentWhatsApp: parentPhone,
+        monthlyFee,
+      });
+      closeAddStudentModal();
+      e.target.reset();
+      showToast(I18N[currentLang].toastAdded, "🎉");
+      renderAll();
+    }
+
+    function renderAll() {
+      updateSyncBannerUI();
+      renderDashboard();
+      renderScannerButtons();
+      renderQRCards();
+      renderParentPortal();
+    }
+
+    // Initialize App
+    window.addEventListener("DOMContentLoaded", () => {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+      loadStudents();
+      setLanguage(currentLang);
+      syncFromGoogleSheet();
+      // Support direct link hash like #parent-CP-001
+      if (window.location.hash.startsWith("#parent-")) {
+        const targetId = window.location.hash.replace("#parent-", "");
+        openParentFor(targetId);
+      }
+    });
   </script>
 </body>
 </html>
